@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v3 — nền painted v2 + sprite painted v3 (nhân vật/mèo/cá/UI) + Canvas chuyển động. Hình Canvas v2 chỉ là fallback khi ảnh chưa tải/lỗi. */
+/* Câu Cá Chill v4 — hoạt ảnh giằng co assets-v4 + nền painted v2 + sprite painted v3 (nhân vật/mèo/cá/UI) + Canvas chuyển động. Hình Canvas v2 chỉ là fallback khi ảnh chưa tải/lỗi. */
 (function () {
 var TAU = Math.PI * 2;
 function rr(c, x, y, w, h, r) {
@@ -1376,13 +1376,17 @@ function texture(c, name, x, y, w, h, r, overlay) {
 }
 function processedFish(img, key, variant, silhouette, water) {
   if (!variant && !silhouette && !water) return img;
-  var k = key + '|' + variant + '|' + (silhouette || '') + '|' + (water ? 1 : 0);
+  var k = silhouette ? key + '|silhouette-opaque' : key + '|' + variant + '||' + (water ? 1 : 0);
   if (V3_CACHE[k]) return V3_CACHE[k];
   var cv = document.createElement('canvas');
   cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   var g = cv.getContext('2d'); g.drawImage(img, 0, 0);
   g.globalCompositeOperation = 'source-atop';
-  if (silhouette) { g.fillStyle = silhouette; g.fillRect(0, 0, cv.width, cv.height); }
+  if (silhouette) {
+    /* Bóng đen THẬT: màu ĐỤC 100% (rgba .88 cũ để lộ 12% màu koi đỏ/đen),
+       bỏ qua alpha của màu truyền vào; source-atop giữ nguyên dáng cá. */
+    g.fillStyle = '#0c1f2c'; g.fillRect(0, 0, cv.width, cv.height);
+  }
   else if (variant === 'vang') {
     var gg = g.createLinearGradient(0, 0, 0, cv.height);
     gg.addColorStop(0, 'rgba(255,225,130,.62)'); gg.addColorStop(0.55, 'rgba(240,170,25,.55)');
@@ -1496,11 +1500,227 @@ function drawRod(c, grip, ctrl, tip, color) {
   });
   circ(c, tip.x, tip.y, 3.2, '#e8b64a');
 }
+
+/* ================================================================
+   V4 — SPRITE GIẰNG CO (assets-v4) + CẦN/DÂY/CÁ MỘT HỆ
+   Metadata ở MỘT bảng duy nhất dưới đây để coordinator cập nhật từ
+   assets-v4/manifest-fight.json (anchor/grip/reel/display_h chuẩn
+   hóa 0-1 theo sprite; anchor = điểm giữa hai chân trên mặt cầu).
+   Số dưới đây chép nguyên từ manifest-fight.json của agent art.
+   Sprite v4 chưa tải/lỗi -> fallback sprite v3 cùng offset/lò xo.
+   ================================================================ */
+var V4 = {}, V4_METADATA_PLACEHOLDER = false;
+function v4img(path) {
+  if (!V4[path]) {
+    var rec = V4[path] = { img: new Image(), ready: false, failed: false };
+    rec.img.onload = function () { rec.ready = true; };
+    rec.img.onerror = function () { rec.failed = true; };
+    rec.img.src = 'assets-v4/' + path + '.webp?v=4';
+  }
+  return V4[path].ready ? V4[path].img : null;
+}
+var V4_CHAR = {
+  hook:      { file:'char-stand-hook', anchor:[0.494,0.99], grip:[0.826,0.367], reel:[0.916,0.436], display_h:304 },
+  pullLight: { file:'char-pull-light', anchor:[0.485,0.99], grip:[0.704,0.365], reel:[0.785,0.443], display_h:300 },
+  pullHard:  { file:'char-pull-hard', anchor:[0.606,0.99], grip:[0.884,0.285], reel:[0.913,0.374], display_h:290 },
+  yanked:    { file:'char-yanked', anchor:[0.37,0.989], grip:[0.902,0.378], reel:[0.938,0.464], display_h:284 },
+  balance:   { file:'char-balance', anchor:[0.555,0.99], grip:[0.57,0.547], reel:[0.645,0.629], display_h:300 },
+  danger:    { file:'char-danger', anchor:[0.617,0.99], grip:[0.604,0.345], reel:[0.533,0.434], display_h:290 },
+  win:       { file:'char-win', anchor:[0.629,0.99], grip:[0.273,0.157], reel:[0.167,0.122], display_h:308 }
+};
+var V4_CAT = {
+  startled: { file:'cat-startled', anchor:[0.432,0.981], display_h:128 },
+  watch:    { file:'cat-watch', anchor:[0.5,0.978], display_h:112 }
+};
+
+function preloadFight() {
+  Object.keys(V4_CHAR).forEach(function (k) { v4img(V4_CHAR[k].file); });
+  Object.keys(V4_CAT).forEach(function (k) { v4img(V4_CAT[k].file); });
+}
+/* Vẽ sprite neo ở chân, xoay/nén rất nhẹ quanh chân; trả grip+reel THẬT
+   sau biến đổi để cần động luôn bắt đầu đúng tay. */
+function drawPoseSprite(c, img, meta, x, y, h, anim) {
+  var w = h * img.naturalWidth / img.naturalHeight;
+  var rot = anim ? anim.rot : 0, sq = anim ? anim.squash : 1;
+  var fx = x + (anim ? anim.offsetX : 0), fy = y + (anim ? anim.offsetY : 0);
+  c.save(); c.translate(fx, fy); c.rotate(rot); c.scale(1, sq);
+  c.drawImage(img, -w * meta.anchor[0], -h * meta.anchor[1], w, h);
+  c.restore();
+  function place(p) {
+    var lx = w * (p[0] - meta.anchor[0]), ly = h * (p[1] - meta.anchor[1]) * sq;
+    return { x: fx + lx * Math.cos(rot) - ly * Math.sin(rot),
+             y: fy + lx * Math.sin(rot) + ly * Math.cos(rot) };
+  }
+  var g = place(meta.grip);
+  g.reel = meta.reel ? place(meta.reel) : { x: g.x - 14, y: g.y + 16 };
+  g.feet = { x: fx, y: fy };
+  return g;
+}
+function drawFightCharacter(c, x, y, s, t, anim, fallbackPose) {
+  ell(c, x + anim.offsetX * 0.7 + 8 * s, y + 4 * s, 68 * s, 10 * s, 'rgba(25,38,45,.24)');
+  var meta = V4_CHAR[anim.pose] || V4_CHAR.balance, img = v4img(meta.file);
+  /* 0,88 đồng nhất mọi tư thế: display_h gốc làm đầu sát thẻ địa điểm và
+     tay yanked che đèn; chân vẫn bám cầu, giằng co vẫn rất rõ. */
+  if (img) return drawPoseSprite(c, img, meta, x, y, meta.display_h * 0.88 * s, anim);
+  var d = CHAR[fallbackPose] || CHAR.reel, v3 = v3img(d.file);   /* v4 chưa sẵn: v3 cùng lò xo */
+  if (v3) return drawPoseSprite(c, v3, d, x, y, 258 * s, anim);
+  return drawCharacterCanvas(c, x + anim.offsetX, y, s, t, 'fight');
+}
+function drawCatState(c, x, y, s, t, state, happy) {
+  if (state === 'happy') return drawCat(c, x, y, s, t, true);
+  var meta = state && V4_CAT[state];
+  if (meta) {
+    var img = v4img(meta.file);
+    if (img) {
+      var lift = state === 'startled' ? Math.abs(Math.sin(t * 13)) * 5 * s : 0;
+      ell(c, x, y + 4 * s, 46 * s, 8 * s, 'rgba(25,38,45,.20)');
+      var h = meta.display_h * s, w = h * img.naturalWidth / img.naturalHeight;
+      c.drawImage(img, x - w * meta.anchor[0], y - lift - h * meta.anchor[1], w, h);
+      return;
+    }
+  }
+  drawCat(c, x, y, s, t, happy);
+}
+/* Đầu cần theo tư thế + lực căng + vị trí cá: gồng thì cần cong gập,
+   bị kéo thì đầu cần bị lôi xuống phía cá, đứt thì cần bật thẳng lên. */
+function fightRodGeometry(grip, v, k) {
+  var a = v.anim, b = Math.max(0, Math.min(1.08, v.bend || 0)), t = v.t, tip, ctrl;
+  function P(dx, dy) { return { x: grip.x + dx * k, y: grip.y + dy * k }; }
+  if (a.state === 'snapped') { tip = P(72, -208); ctrl = P(40, -142); }
+  else if (a.state === 'escaped') { tip = P(192, -94); ctrl = P(108, -92); }
+  else if (a.pose === 'hook') { tip = P(98, -160); ctrl = P(50, -98); }
+  else if (a.pose === 'win') { tip = P(248, -92); ctrl = P(128, -158); }  /* grip cao bên trái, cần qua đầu sang phải */
+  else if (a.pose === 'danger') { tip = P(150 - b * 30, -12); ctrl = P(56, -132); }
+  else if (a.pose === 'yanked') { tip = P(156, -(68 - b * 32)); ctrl = P(84, -74); }
+  else if (a.pose === 'pullHard') { tip = P(172 - b * 68, -(140 - b * 90)); ctrl = P(92, -(126 - b * 12)); }
+  else if (a.pose === 'balance') { tip = P(204, -(132 - a.slack * 26)); ctrl = P(110, -112); }
+  else { tip = P(198 - b * 58, -(160 - b * 74)); ctrl = P(106, -(134 - b * 16)); }
+  if (v.fightFish && a.state !== 'snapped' && a.pose !== 'win')
+    tip.x += Math.max(-16, Math.min(16, (v.fightFish.x - 560) * 0.10));
+  if (a.state === 'danger') { tip.x += Math.sin(t * 63) * 3.2; tip.y += Math.cos(t * 57) * 2.4; }
+  return { tip: tip, ctrl: ctrl };
+}
+/* Cá mắc câu: vòng nước + bọt + giọt bắn đúng vị trí cá, nổi giãy khi gần bờ */
+function drawFightFish(c, v) {
+  var f = v.fightFish, t = v.t, waterY = f.waterY, i;
+  var inWater = f.y > waterY - 6;
+  var energy = f.struggling ? 1 : f.nearU > 0.76 && !f.outro ? 0.75
+    : f.outro === 'snapped' ? 0.8 : 0.32;
+  if (inWater) {
+    for (i = 0; i < 3; i++) {
+      var ph = (t * (0.9 + energy * 1.7) + i / 3) % 1;
+      c.globalAlpha = (1 - ph) * (0.35 + energy * 0.55); c.strokeStyle = '#ffffff'; c.lineWidth = 3;
+      c.beginPath();
+      c.ellipse(f.x, waterY + 10, 18 + ph * (52 + energy * 58), 4 + ph * 13, 0, 0, TAU); c.stroke();
+    }
+    c.globalAlpha = 1;
+    /* bọt từ miệng/thân cá nổi lên */
+    for (i = 0; i < 12; i++) {
+      var bp = (t * (0.55 + energy * 0.7) + hash(i * 7)) % 1;
+      var bx = f.x + (hash(i * 13) - 0.5) * f.size * 0.9 + Math.sin(t * 6 + i) * 5;
+      var by = f.y + 16 - bp * Math.max(18, f.y - waterY + 8);
+      c.strokeStyle = 'rgba(255,255,255,' + (0.85 - bp * 0.5) + ')'; c.lineWidth = 1.8;
+      c.beginPath(); c.arc(bx, by, 2.5 + hash(i) * 4.5, 0, TAU); c.stroke();
+    }
+  }
+  drawFish(c, f.sp, f.variant, f.x, f.y, f.size, f.dir,
+    t * (f.struggling ? 2.6 : 1.5),
+    { rot: f.rot, water: f.y > waterY + 20, alpha: f.alpha, phase: 2.2,
+      glow: f.outro === 'caught' });
+  /* giọt nước bắn khi giãy/gần bờ/vọt lên — xác định theo t, chụp shot vẫn có */
+  if (energy > 0.5 || f.outro === 'caught') {
+    var baseY = f.outro === 'caught' ? Math.min(waterY + 6, f.y + 60) : waterY + 6;
+    for (i = 0; i < 18; i++) {
+      var dp = (t * 1.9 + hash(i * 11)) % 1;
+      var dx = (hash(i * 17) - 0.5) * (f.size * 1.15 + 30) * (0.4 + dp * 0.8);
+      var dy = Math.sin(dp * Math.PI) * (24 + hash(i * 3) * 52) * (0.6 + energy * 0.6) * f.amp;
+      c.globalAlpha = (1 - dp * 0.65) * f.alpha;
+      circ(c, f.x + dx, baseY - dy, 2.4 + hash(i) * 3.6, i % 3 ? '#ffffff' : '#bfe6f2');
+    }
+    c.globalAlpha = 1;
+  }
+}
+/* Một đoạn dây cong có võng + rung; vẽ bóng trước cho nổi trên tranh */
+function drawLineSeg(c, p0, p1, sag, col, w, vib, t) {
+  var mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 + sag };   /* sag thật so với dây thẳng */
+  [['rgba(24,48,64,.38)', w + 1.6, 1.6], [col, w, 0]].forEach(function (pass) {
+    c.strokeStyle = pass[0]; c.lineWidth = pass[1]; c.lineCap = 'round';
+    c.beginPath();
+    for (var i = 0; i <= 20; i++) {
+      var u = i / 20, q = quadPoint(p0, mid, p1, u);
+      var off = Math.sin(u * Math.PI) * Math.sin(t * 71 + u * 19) * vib;
+      if (i === 0) c.moveTo(q.x, q.y + pass[2]); else c.lineTo(q.x + off * 0.5, q.y + off + pass[2]);
+    }
+    c.stroke();
+  });
+  return mid;
+}
+/* Dây liên tục: đầu cần -> phao -> miệng cá. Đỏ+rung khi sắp đứt,
+   võng sâu khi lỏng, đứt thì chỉ còn đoạn dây bật lại, thoát thì dây chùng. */
+function drawFightLine(c, tip, v) {
+  var f = v.fightFish, b = v.bobber, t = v.t, a = v.anim;
+  var danger = a.state === 'danger' || f.tension >= 88;
+  var col = danger && !f.outro ? '#ff4b3e' : f.tension >= 72 && !f.outro ? '#ffd9c9' : 'rgba(255,255,255,.96)';
+  var vib = danger && !f.outro ? 4.6 : f.struggling ? 2.0 : 0.5;
+  var mouth = { x: f.mouthX, y: f.mouthY };
+  if (f.outro === 'snapped') {
+    var u = f.outroU, end = { x: tip.x + 96 - u * 34 + Math.sin(t * 17) * 8,
+                              y: tip.y + 38 + u * 74 };
+    drawLineSeg(c, tip, end, 26 + u * 40, 'rgba(255,255,255,.96)', 2.2, 2.5 * (1 - u), t);
+    if (u < 0.4) {   /* tia đứt ở đầu dây */
+      c.strokeStyle = '#ff5a45'; c.lineWidth = 3.4; c.lineCap = 'round';
+      for (var i = 0; i < 6; i++) {
+        var an = i * 1.05 + 0.4, r0 = 7, r1 = 17 + (0.4 - u) * 36;
+        c.beginPath(); c.moveTo(end.x + Math.cos(an) * r0, end.y + Math.sin(an) * r0);
+        c.lineTo(end.x + Math.cos(an) * r1, end.y + Math.sin(an) * r1); c.stroke();
+      }
+    }
+    return;
+  }
+  if (f.outro === 'caught') {
+    drawLineSeg(c, tip, mouth, 6, col, 2.4, 0.7, t);
+    if (b) drawLineSeg(c, mouth, { x: b.x, y: b.y - 14 }, 12, col, 2, 0.5, t);
+    return;
+  }
+  if (!b) { drawLineSeg(c, tip, mouth, 10, col, 2.4, vib, t); return; }
+  var bobTop = { x: b.x + 6, y: b.y - 18 };
+  var sag = f.outro === 'escaped' ? 86 : 5 + a.slack * 78 + Math.max(0, 42 - f.tension) * 0.35;
+  drawLineSeg(c, tip, bobTop, sag, col, danger ? 3 : 2.4, vib, t);
+  if (f.outro !== 'escaped')
+    drawLineSeg(c, { x: b.x + 2, y: b.y + 4 }, mouth, 4 + a.slack * 30, col, 2.4, vib * 0.7, t);
+  if (danger && !f.outro) {   /* cảnh báo sắp đứt ngay đầu cần */
+    var pr = 13 + Math.sin(t * 14) * 4;
+    c.strokeStyle = 'rgba(255,70,55,.9)'; c.lineWidth = 3.6;
+    c.beginPath(); c.arc(tip.x, tip.y, pr, 0, TAU); c.stroke();
+    icon(c, 'warning', tip.x + 6, tip.y - 42, 52, { shadow: true });
+  }
+}
+function drawBobberSprite(c, v, waterY) {
+  var b2 = v.bobber, t = v.t;
+  if (b2.ripple) {
+    for (var r3 = 0; r3 < 3; r3++) {
+      var ph = (t * (b2.bite ? 2.6 : 0.8) + r3 / 3) % 1;
+      c.globalAlpha = (1 - ph) * 0.85; c.strokeStyle = '#ffffff'; c.lineWidth = 3;
+      c.beginPath(); c.ellipse(b2.x, waterY + 9, 12 + ph * (b2.bite ? 68 : 42), 3 + ph * 12, 0, 0, TAU); c.stroke();
+      c.globalAlpha = (1 - ph) * 0.4; c.strokeStyle = '#9fe2f2';
+      c.beginPath(); c.ellipse(b2.x, waterY + 11, 8 + ph * (b2.bite ? 52 : 30), 2 + ph * 8, 0, 0, TAU); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  var tilt = v.fightFish ? Math.sin(t * 9) * 0.14 + (v.fightFish.struggling ? 0.22 : 0.06)
+                         : Math.sin(t * 3) * 0.10;
+  if (!drawImg(c, 'items/bobber', b2.x, b2.y - 4, 66, 66, { rot: tilt })) {
+    c.beginPath(); c.arc(b2.x, b2.y, 13, Math.PI, TAU); c.fillStyle = '#e83a3a'; c.fill();
+    c.beginPath(); c.arc(b2.x, b2.y, 13, 0, Math.PI); c.fillStyle = '#ffffff'; c.fill();
+  }
+}
 function drawDockAndActors(c, v, waterY) {
   var X = v.x, t = v.t, corner = v.corner || [], env = v.env;
   var k = Math.max(0.62, Math.min(1, v.h / 824));           /* cảnh thu nhỏ vẫn đúng tỉ lệ */
   var floor = waterY - 18 * k, i;
   function has(id) { return corner.indexOf(id) >= 0; }
+  c.save();
+  if (v.anim && v.anim.shake) c.translate(v.anim.shake.x, v.anim.shake.y);   /* cầu rung rất nhẹ khi cá giãy */
   /* sau cùng: cây, lều, ô */
   if (has('cay')) {
     drawAnchored(c, 'corner-cay', X + 62, floor + 4, 322 * k, 0.62, 1.0);
@@ -1548,13 +1768,15 @@ function drawDockAndActors(c, v, waterY) {
       }
     }
   }
-  drawCat(c, X + 148, floor + 2, k, t, v.catHappy);
+  drawCatState(c, X + 148, floor + 2, k, t, v.catState, v.catHappy);
   var pose = v.pose || 'idle';
-  var grip = drawCharacter(c, X + 264, floor + 2, k, t, pose);
+  var grip = v.anim ? drawFightCharacter(c, X + 252, floor + 2, k, t, v.anim, pose)
+                    : drawCharacter(c, X + 264, floor + 2, k, t, pose);
   drawAnchored(c, 'prop-bucket', X + 378, floor + 8, 64 * k, 0.5, 1.0);
   /* cần động từ đúng grip của từng tư thế */
   var bend = v.bend || 0, tip, ctrl;
-  if (pose === 'cast' && v.phase === 'casting') {
+  if (v.anim) { var fg = fightRodGeometry(grip, v, k); tip = fg.tip; ctrl = fg.ctrl; }
+  else if (pose === 'cast' && v.phase === 'casting') {
     var u = Math.min(1, (v.castU || 0) * 3.2), e = u * u * (3 - 2 * u);
     tip = { x: grip.x - 128 * k + e * 380 * k, y: grip.y - 150 * k - Math.sin(e * Math.PI) * 46 * k + e * 34 * k };
     ctrl = { x: (grip.x + tip.x) / 2 + 18 * k, y: Math.min(grip.y, tip.y) - 58 * k };
@@ -1567,42 +1789,35 @@ function drawDockAndActors(c, v, waterY) {
   } else if (pose === 'happy') {
     tip = { x: grip.x + 218 * k, y: grip.y - 58 * k };
     ctrl = { x: grip.x + 118 * k, y: grip.y - 62 * k };
-  } else if (pose === 'reel' || pose === 'fight') {
-    tip = { x: grip.x + (204 - bend * 62) * k, y: grip.y - (142 - bend * 82) * k };
-    ctrl = { x: grip.x + 104 * k, y: grip.y - (128 - bend * 26) * k };
   } else {
     tip = { x: grip.x + (198 - bend * 26) * k, y: grip.y - (138 - bend * 34) * k };
     ctrl = { x: grip.x + 104 * k, y: grip.y - 104 * k };
   }
   drawRod(c, grip, ctrl, tip, v.rodColor);
+  if (v.anim && v.anim.cranking && grip.reel) {   /* vệt tay quay máy thu dây */
+    c.strokeStyle = 'rgba(255,244,205,.85)'; c.lineCap = 'round';
+    for (var ci = 0; ci < 3; ci++) {
+      c.lineWidth = 3 - ci * 0.7;
+      c.beginPath();
+      c.arc(grip.reel.x, grip.reel.y, (13 + ci * 6) * k,
+            t * 11 - ci * 0.7, t * 11 - ci * 0.7 + 1.5);
+      c.stroke();
+    }
+  }
   v._rodTip = tip; v._grip = grip;
   v._catPos = { x: X + 148, y: floor - 56 * k };
   v._dockY = floor;
-  if (v.bobber) {
+  if (v.fightFish) {
+    drawFightFish(c, v);
+    drawFightLine(c, tip, v);
+    if (v.bobber) drawBobberSprite(c, v, waterY);
+  } else if (v.bobber) {
     var b2 = v.bobber;
     var lineTo = { x: b2.x + 7, y: b2.y - 20 };
-    c.strokeStyle = 'rgba(30,55,70,.35)'; c.lineWidth = 3.4;
-    c.beginPath(); c.moveTo(tip.x, tip.y + 1.5);
-    var sag = (pose === 'reel' || pose === 'fight' || pose === 'hook') ? 6 : 52;
-    c.quadraticCurveTo((tip.x + lineTo.x) / 2, Math.min(tip.y, lineTo.y) + sag, lineTo.x, lineTo.y + 1.5); c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2.2;
-    c.beginPath(); c.moveTo(tip.x, tip.y);
-    c.quadraticCurveTo((tip.x + lineTo.x) / 2, Math.min(tip.y, lineTo.y) + sag, lineTo.x, lineTo.y); c.stroke();
-    if (b2.ripple) {
-      for (var r3 = 0; r3 < 3; r3++) {
-        var ph = (t * (b2.bite ? 2.6 : 0.8) + r3 / 3) % 1;
-        c.globalAlpha = (1 - ph) * 0.85; c.strokeStyle = '#ffffff'; c.lineWidth = 3;
-        c.beginPath(); c.ellipse(b2.x, waterY + 9, 12 + ph * (b2.bite ? 68 : 42), 3 + ph * 12, 0, 0, TAU); c.stroke();
-        c.globalAlpha = (1 - ph) * 0.4; c.strokeStyle = '#9fe2f2';
-        c.beginPath(); c.ellipse(b2.x, waterY + 11, 8 + ph * (b2.bite ? 52 : 30), 2 + ph * 8, 0, 0, TAU); c.stroke();
-      }
-      c.globalAlpha = 1;
-    }
-    if (!drawImg(c, 'items/bobber', b2.x, b2.y - 4, 66, 66, { rot: Math.sin(t * 3) * 0.10 })) {
-      c.beginPath(); c.arc(b2.x, b2.y, 13, Math.PI, TAU); c.fillStyle = '#e83a3a'; c.fill();
-      c.beginPath(); c.arc(b2.x, b2.y, 13, 0, Math.PI); c.fillStyle = '#ffffff'; c.fill();
-    }
+    drawLineSeg(c, tip, lineTo, pose === 'hook' ? 8 : 52, 'rgba(255,255,255,.95)', 2.2, 0.3, t);
+    drawBobberSprite(c, v, waterY);
   }
+  c.restore();
 }
 
 /* ---------------- Bể cá v3: nền painted + trang trí sprite + cá sprite ---------------- */
@@ -1751,5 +1966,10 @@ window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, shade: sh
   drawTank: drawTank, drawLotus: drawLotus, plant: plant, asset: asset, drawCover: drawCover,
   v3img: v3img, drawImg: drawImg, icon: icon, item: item, texture: texture, drawAnchored: drawAnchored,
   v3Ready: v3Ready, v3Failed: v3Failed, v3Requested: v3Requested,
+  preloadFight: preloadFight, v4Char: V4_CHAR, v4Cat: V4_CAT,
+  v4MetadataPlaceholder: V4_METADATA_PLACEHOLDER,
+  v4Ready: function () { return Object.keys(V4).filter(function (k) { return V4[k].ready; }); },
+  v4Failed: function () { return Object.keys(V4).filter(function (k) { return V4[k].failed; }); },
+  v4Requested: function () { return Object.keys(V4); },
   assetsReady: function () { return Object.keys(ASSETS).filter(function (k) { return ASSETS[k].ready; }); } };
 })();
