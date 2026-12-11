@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v1 — toàn bộ dữ liệu + logic thuần (không DOM), test được bằng Node.
+/* Câu Cá Chill — toàn bộ dữ liệu + logic thuần (không DOM), test được bằng Node.
    Mọi hàm nhận state và sửa trực tiếp; rng/now truyền vào để test xác định. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -109,15 +109,15 @@ var BAITS = [
 ];
 /* Nâng cấp theo cấp: giỏ, dây, lưỡi, bùa may, lưới */
 var UPGRADES = {
-  basket: { name:'Giỏ Cá', icon:'🧺', max:6, prices:[200,600,1500,4000,10000,25000],
+  basket: { name:'Giỏ Cá', icon:'upgrade-basket', max:6, prices:[200,600,1500,4000,10000,25000],
     desc:function(l){ return 'Sức chứa ' + basketCap(l) + ' → ' + basketCap(l+1) + ' con'; } },
-  line:   { name:'Dây Câu', icon:'🧵', max:5, prices:[250,800,2200,6000,16000],
+  line:   { name:'Dây Câu', icon:'upgrade-line', max:5, prices:[250,800,2200,6000,16000],
     desc:function(){ return 'Vùng lực căng an toàn +4 mỗi cấp, khó đứt dây'; } },
-  hook:   { name:'Lưỡi Câu', icon:'🪝', max:5, prices:[250,800,2200,6000,16000],
+  hook:   { name:'Lưỡi Câu', icon:'upgrade-hook', max:5, prices:[250,800,2200,6000,16000],
     desc:function(){ return 'Kéo cá nhanh +8% mỗi cấp'; } },
-  charm:  { name:'Bùa May Mắn', icon:'🍀', max:5, prices:[500,1500,4000,11000,30000],
+  charm:  { name:'Bùa May Mắn', icon:'upgrade-charm', max:5, prices:[500,1500,4000,11000,30000],
     desc:function(){ return 'Tỉ lệ cá hiếm +6% mỗi cấp'; } },
-  net:    { name:'Lưới Bị Động', icon:'🕸️', max:5, prices:[400,1200,3500,9000,22000],
+  net:    { name:'Lưới Bị Động', icon:'upgrade-net', max:5, prices:[400,1200,3500,9000,22000],
     desc:function(l){ return 'Có ' + (l+1) + ' → ' + (l+2) + ' lưới, đặt mỗi nơi 1 cái'; } }
 };
 function basketCap(l) { return 12 + l * 8; }
@@ -227,7 +227,7 @@ function envAt(now) {
   return { hour: hour, night: night, dusk: dusk, weather: weather, event: event,
            weatherEnds: (slot + 1) * WEATHER_MS };
 }
-var WEATHER_NAME = { nang:'Nắng đẹp ☀️', may:'Nhiều mây ☁️', mua:'Mưa rào 🌧️' };
+var WEATHER_NAME = { nang:'Nắng đẹp', may:'Nhiều mây', mua:'Mưa rào' };
 var EVENT_INFO = {
   muaca:    { name:'Mưa Cá!', desc:'Cá cắn nhanh +40%, cá hiếm +35%' },
   trangtron:{ name:'Trăng Tròn!', desc:'Cá đêm và cá hiếm +60%' }
