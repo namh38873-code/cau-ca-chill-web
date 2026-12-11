@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v4 — hoạt ảnh giằng co assets-v4 + nền painted v2 + sprite painted v3 (nhân vật/mèo/cá/UI) + Canvas chuyển động. Hình Canvas v2 chỉ là fallback khi ảnh chưa tải/lỗi. */
+/* Câu Cá Chill v5 — sprite giằng co ĐỨNG tải ngay khi mở, không bao giờ tụt về nhân vật ngồi/prototype lúc cắn hay giằng co; nền painted v2 + sprite painted v3 + Canvas chuyển động. */
 (function () {
 var TAU = Math.PI * 2;
 function rr(c, x, y, w, h, r) {
@@ -23,6 +23,12 @@ function shade(hex, f) {
   return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
 }
 function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+/* Thống kê vẽ giằng co thật: seatedFrames tăng TẠI ĐIỂM VẼ nhân vật ngồi
+   (sprite v3 trong drawCharacter / prototype trong drawCharacterCanvas)
+   nếu điểm đó chạy trong ngữ cảnh cắn/giằng co — không hardcode. */
+var FIGHT_STATS = { frames: 0, seatedFrames: 0, substitutions: 0, missingFrames: 0 };
+var FIGHT_DRAW_DEPTH = 0, LAST_FIGHT_DRAW = null, LAST_STANDING_POSE = null;
+function noteSeatedDraw() { if (FIGHT_DRAW_DEPTH > 0) FIGHT_STATS.seatedFrames++; }
 
 /* ---------------- Cá v2: dáng theo nhóm loài, vảy, vây trong, phát sáng ---------------- */
 function fishShape(sp) {
@@ -281,6 +287,7 @@ function drawCatCanvas(c, x, y, s, t, happy) {
 
 /* Nhân vật ngồi câu, nhìn sang phải. Trả về điểm tay cầm cần. */
 function drawCharacterCanvas(c, x, y, s, t, pose) {
+  noteSeatedDraw();
   c.save(); c.translate(x, y); c.scale(s, s);
   var bob = Math.sin(t * 1.8) * 2.5;
   var lean = pose === 'fight' ? -0.10 : pose === 'cast' ? 0.08 : 0;
@@ -1032,7 +1039,9 @@ function drawDockAndActorsCanvas(c, v, waterY) {
   /* mèo Mochi */
   drawCat(c, X + 88, dockY - 2, 0.92, t, v.catHappy);
   /* nhân vật + cần */
+  if (v.anim || v.phase === 'bite' || v.phase === 'fight' || v.phase === 'outro') FIGHT_DRAW_DEPTH++;
   var hand = drawCharacter(c, charX, charY, 1.02, t, v.pose);
+  if (v.anim || v.phase === 'bite' || v.phase === 'fight' || v.phase === 'outro') FIGHT_DRAW_DEPTH--;
   var bend = v.bend || 0;                       /* 0 thẳng .. 1 cong hết */
   var tipX, tipY;
   if (v.pose === 'idle') { tipX = hand.x + 150; tipY = hand.y - 128; }
@@ -1454,6 +1463,7 @@ var CHAR = {
 function drawCharacter(c, x, y, s, t, pose) {
   var d = CHAR[pose] || CHAR.idle;
   if (!v3img(d.file)) return drawCharacterCanvas(c, x, y, s, t, pose === 'reel' ? 'fight' : pose);
+  noteSeatedDraw();
   var h = 258 * s * (1 + Math.sin(t * 1.8) * 0.007);       /* nhấp thở, chân vẫn bám sàn */
   ell(c, x + 8 * s, y + 4 * s, 66 * s, 10 * s, 'rgba(25,38,45,.22)');
   var r = drawAnchored(c, d.file, x, y, h, d.anchor[0], d.anchor[1]);
@@ -1507,64 +1517,186 @@ function drawRod(c, grip, ctrl, tip, color) {
    assets-v4/manifest-fight.json (anchor/grip/reel/display_h chuẩn
    hóa 0-1 theo sprite; anchor = điểm giữa hai chân trên mặt cầu).
    Số dưới đây chép nguyên từ manifest-fight.json của agent art.
-   Sprite v4 chưa tải/lỗi -> fallback sprite v3 cùng offset/lò xo.
+   V5: cả 9 sprite tải + decode NGAY khi art.js chạy, lỗi thì thử lại
+   có backoff mãi (không chết vĩnh viễn). Pose chưa sẵn chỉ được thay
+   bằng pose ĐỨNG khác — tuyệt đối không sprite v3 ngồi, không Canvas
+   prototype. Asset v2/v3 giữ ?v=3 (không đổi, khỏi tải lại nặng);
+   asset giằng co ?v=5, mỗi lần retry thêm cache-bust riêng.
    ================================================================ */
 var V4 = {}, V4_METADATA_PLACEHOLDER = false;
-function v4img(path) {
+var V4_RETRY_MS = [800, 2000, 5000, 12000, 30000, 60000];   /* sau đó giữ 60s/lần */
+var V4_ATTEMPT_TIMEOUT_MS = 8000;
+function v4rec(path) {
   if (!V4[path]) {
-    var rec = V4[path] = { img: new Image(), ready: false, failed: false };
-    rec.img.onload = function () { rec.ready = true; };
-    rec.img.onerror = function () { rec.failed = true; };
-    rec.img.src = 'assets-v4/' + path + '.webp?v=4';
+    V4[path] = { path: path, img: null, ready: false, failed: false, loading: false,
+                 attempts: 0, timer: null, timeout: null, token: 0, promise: null, settle: null };
+    startV4Load(V4[path]);
   }
-  return V4[path].ready ? V4[path].img : null;
+  return V4[path];
+}
+function startV4Load(rec) {
+  if (rec.ready) return Promise.resolve(rec);
+  if (rec.loading) return rec.promise;
+  if (rec.timer) { clearTimeout(rec.timer); rec.timer = null; }
+  rec.loading = true; rec.failed = false; rec.attempts++;
+  var token = ++rec.token, img = new Image();
+  rec.img = img;
+  if ('decoding' in img) img.decoding = 'async';
+  rec.promise = new Promise(function (resolve) { rec.settle = resolve; });
+  function current() { return rec.token === token && rec.loading; }
+  function finish(ok) {
+    if (!current()) return;
+    if (rec.timeout) { clearTimeout(rec.timeout); rec.timeout = null; }
+    rec.loading = false;
+    if (ok) { rec.ready = true; rec.failed = false; }
+    else {
+      rec.ready = false; rec.failed = true;
+      var delay = V4_RETRY_MS[Math.min(rec.attempts - 1, V4_RETRY_MS.length - 1)];
+      rec.timer = setTimeout(function () { rec.timer = null; startV4Load(rec); }, delay);
+    }
+    var settle = rec.settle; rec.settle = null;
+    if (settle) settle(rec);
+  }
+  img.onload = function () {
+    if (!current()) return;
+    if (!img.naturalWidth) return finish(false);
+    /* decode trước khi coi là sẵn để khung đầu không khựng; trình duyệt
+       cũ không có decode() thì onload là đủ. decode() từ chối mà ảnh đã
+       có kích thước thật thì vẫn dùng được (một số máy từ chối oan). */
+    if (img.decode) {
+      var d;
+      try { d = img.decode(); } catch (e) { d = null; }
+      if (d && d.then) { d.then(function () { finish(true); },
+                                function () { finish(!!img.naturalWidth); }); return; }
+    }
+    finish(true);
+  };
+  img.onerror = function () { finish(false); };
+  rec.timeout = setTimeout(function () { finish(false); }, V4_ATTEMPT_TIMEOUT_MS);
+  img.src = 'assets-v4/' + rec.path + '.webp?v=5' +
+    (rec.attempts > 1 ? '&r=' + rec.attempts + '-' + Date.now() : '');
+  return rec.promise;
+}
+function v4img(path) {
+  var rec = v4rec(path);   /* đang chờ backoff thì KHÔNG thúc mỗi khung vẽ */
+  return rec.ready ? rec.img : null;
 }
 var V4_CHAR = {
-  hook:      { file:'char-stand-hook', anchor:[0.494,0.99], grip:[0.826,0.367], reel:[0.916,0.436], display_h:304 },
-  pullLight: { file:'char-pull-light', anchor:[0.485,0.99], grip:[0.704,0.365], reel:[0.785,0.443], display_h:300 },
-  pullHard:  { file:'char-pull-hard', anchor:[0.606,0.99], grip:[0.884,0.285], reel:[0.913,0.374], display_h:290 },
-  yanked:    { file:'char-yanked', anchor:[0.37,0.989], grip:[0.902,0.378], reel:[0.938,0.464], display_h:284 },
-  balance:   { file:'char-balance', anchor:[0.555,0.99], grip:[0.57,0.547], reel:[0.645,0.629], display_h:300 },
-  danger:    { file:'char-danger', anchor:[0.617,0.99], grip:[0.604,0.345], reel:[0.533,0.434], display_h:290 },
-  win:       { file:'char-win', anchor:[0.629,0.99], grip:[0.273,0.157], reel:[0.167,0.122], display_h:308 }
+  hook:      { file:'char-stand-hook', anchor:[0.494,0.99], grip:[0.826,0.367], reel:[0.916,0.436], display_h:304, aspect:458/600 },
+  pullLight: { file:'char-pull-light', anchor:[0.485,0.99], grip:[0.704,0.365], reel:[0.785,0.443], display_h:300, aspect:398/595 },
+  pullHard:  { file:'char-pull-hard', anchor:[0.606,0.99], grip:[0.884,0.285], reel:[0.913,0.374], display_h:290, aspect:479/575 },
+  yanked:    { file:'char-yanked', anchor:[0.37,0.989], grip:[0.902,0.378], reel:[0.938,0.464], display_h:284, aspect:566/560 },
+  balance:   { file:'char-balance', anchor:[0.555,0.99], grip:[0.57,0.547], reel:[0.645,0.629], display_h:300, aspect:422/595 },
+  danger:    { file:'char-danger', anchor:[0.617,0.99], grip:[0.604,0.345], reel:[0.533,0.434], display_h:290, aspect:541/575 },
+  win:       { file:'char-win', anchor:[0.629,0.99], grip:[0.273,0.157], reel:[0.167,0.122], display_h:308, aspect:485/605 }
 };
 var V4_CAT = {
   startled: { file:'cat-startled', anchor:[0.432,0.981], display_h:128 },
   watch:    { file:'cat-watch', anchor:[0.5,0.978], display_h:112 }
 };
 
-function preloadFight() {
-  Object.keys(V4_CHAR).forEach(function (k) { v4img(V4_CHAR[k].file); });
-  Object.keys(V4_CAT).forEach(function (k) { v4img(V4_CAT[k].file); });
+/* Pose kề theo độ giống tư thế (gần -> xa); đủ cả 6 pose còn lại nên
+   chỉ cần MỘT sprite đứng tải xong là không bao giờ trống nhân vật. */
+var V4_ADJACENT = {
+  hook:      ['pullLight', 'balance', 'pullHard', 'yanked', 'danger', 'win'],
+  pullLight: ['balance', 'hook', 'pullHard', 'yanked', 'danger', 'win'],
+  pullHard:  ['pullLight', 'danger', 'balance', 'hook', 'yanked', 'win'],
+  yanked:    ['pullLight', 'hook', 'balance', 'pullHard', 'danger', 'win'],
+  balance:   ['pullLight', 'hook', 'pullHard', 'yanked', 'danger', 'win'],
+  danger:    ['pullHard', 'pullLight', 'yanked', 'balance', 'hook', 'win'],
+  win:       ['hook', 'balance', 'pullLight', 'pullHard', 'yanked', 'danger']
+};
+function fightFiles() {
+  return Object.keys(V4_CHAR).map(function (k) { return V4_CHAR[k].file; })
+    .concat(Object.keys(V4_CAT).map(function (k) { return V4_CAT[k].file; }));
 }
+function fightAssetsState() {
+  var files = fightFiles(), ready = 0, failed = [], loading = [];
+  files.forEach(function (f) {
+    var rec = V4[f];
+    if (rec && rec.ready) ready++;
+    else if (rec && rec.loading) loading.push(f);
+    else if (rec && rec.failed) failed.push(f);
+    else loading.push(f);
+  });
+  return { ready: ready, total: files.length, allReady: ready === files.length,
+           failed: failed, loading: loading };
+}
+/* Bắt đầu/thúc tải cả 9 (asset đang chờ backoff được thử ngay; đừng gọi
+   mỗi khung). Promise resolve khi VÒNG THỬ HIỆN TẠI xong — sẵn hết thì
+   ngay, mạng chết/treo thì tối đa 8s (timeout từng lần) — kèm
+   fightAssetsState(); retry nền vẫn tiếp tục theo backoff sau đó. */
+function preloadFight() {
+  var rounds = fightFiles().map(function (f) { return startV4Load(v4rec(f)); });
+  return Promise.all(rounds).then(function () { return fightAssetsState(); });
+}
+preloadFight();   /* ngay khi art.js tải, không chờ quăng/cắn */
 /* Vẽ sprite neo ở chân, xoay/nén rất nhẹ quanh chân; trả grip+reel THẬT
    sau biến đổi để cần động luôn bắt đầu đúng tay. */
-function drawPoseSprite(c, img, meta, x, y, h, anim) {
-  var w = h * img.naturalWidth / img.naturalHeight;
-  var rot = anim ? anim.rot : 0, sq = anim ? anim.squash : 1;
-  var fx = x + (anim ? anim.offsetX : 0), fy = y + (anim ? anim.offsetY : 0);
-  c.save(); c.translate(fx, fy); c.rotate(rot); c.scale(1, sq);
-  c.drawImage(img, -w * meta.anchor[0], -h * meta.anchor[1], w, h);
-  c.restore();
+function poseTransform(meta, w, h, x, y, anim) {
+  anim = anim || {};
+  return { w: w, h: h, rot: anim.rot || 0,
+           sq: anim.squash === undefined ? 1 : anim.squash,
+           fx: x + (anim.offsetX || 0), fy: y + (anim.offsetY || 0) };
+}
+function poseGrip(meta, tr) {
   function place(p) {
-    var lx = w * (p[0] - meta.anchor[0]), ly = h * (p[1] - meta.anchor[1]) * sq;
-    return { x: fx + lx * Math.cos(rot) - ly * Math.sin(rot),
-             y: fy + lx * Math.sin(rot) + ly * Math.cos(rot) };
+    var lx = tr.w * (p[0] - meta.anchor[0]), ly = tr.h * (p[1] - meta.anchor[1]) * tr.sq;
+    return { x: tr.fx + lx * Math.cos(tr.rot) - ly * Math.sin(tr.rot),
+             y: tr.fy + lx * Math.sin(tr.rot) + ly * Math.cos(tr.rot) };
   }
   var g = place(meta.grip);
   g.reel = meta.reel ? place(meta.reel) : { x: g.x - 14, y: g.y + 16 };
-  g.feet = { x: fx, y: fy };
+  g.feet = { x: tr.fx, y: tr.fy };
   return g;
 }
-function drawFightCharacter(c, x, y, s, t, anim, fallbackPose) {
-  ell(c, x + anim.offsetX * 0.7 + 8 * s, y + 4 * s, 68 * s, 10 * s, 'rgba(25,38,45,.24)');
-  var meta = V4_CHAR[anim.pose] || V4_CHAR.balance, img = v4img(meta.file);
-  /* 0,88 đồng nhất mọi tư thế: display_h gốc làm đầu sát thẻ địa điểm và
-     tay yanked che đèn; chân vẫn bám cầu, giằng co vẫn rất rõ. */
-  if (img) return drawPoseSprite(c, img, meta, x, y, meta.display_h * 0.88 * s, anim);
-  var d = CHAR[fallbackPose] || CHAR.reel, v3 = v3img(d.file);   /* v4 chưa sẵn: v3 cùng lò xo */
-  if (v3) return drawPoseSprite(c, v3, d, x, y, 258 * s, anim);
-  return drawCharacterCanvas(c, x + anim.offsetX, y, s, t, 'fight');
+function drawPoseSprite(c, img, meta, x, y, h, anim) {
+  var tr = poseTransform(meta, h * img.naturalWidth / img.naturalHeight, h, x, y, anim);
+  c.save(); c.translate(tr.fx, tr.fy); c.rotate(tr.rot); c.scale(1, tr.sq);
+  c.drawImage(img, -tr.w * meta.anchor[0], -h * meta.anchor[1], tr.w, h);
+  c.restore();
+  return poseGrip(meta, tr);
+}
+/* Chọn sprite ĐỨNG để vẽ: đúng pose; chưa sẵn thì giữ pose đứng vẽ gần
+   nhất nếu còn hợp (trong 3 pose kề gần nhất, tránh nhấp nháy đổi dáng),
+   rồi đi dọc bảng kề. Chưa có sprite đứng nào -> null. */
+function pickStandingPose(requested) {
+  if (v4img(V4_CHAR[requested].file)) return requested;
+  var adj = V4_ADJACENT[requested];
+  if (LAST_STANDING_POSE && adj.indexOf(LAST_STANDING_POSE) >= 0 &&
+      adj.indexOf(LAST_STANDING_POSE) < 3 && v4img(V4_CHAR[LAST_STANDING_POSE].file))
+    return LAST_STANDING_POSE;
+  for (var i = 0; i < adj.length; i++)
+    if (v4img(V4_CHAR[adj[i]].file)) return adj[i];
+  return null;
+}
+function drawFightCharacter(c, x, y, s, t, anim) {
+  anim = anim || {};
+  FIGHT_DRAW_DEPTH++;
+  try {
+    FIGHT_STATS.frames++;
+    ell(c, x + (anim.offsetX || 0) * 0.7 + 8 * s, y + 4 * s, 68 * s, 10 * s, 'rgba(25,38,45,.24)');
+    var requested = V4_CHAR[anim.pose] ? anim.pose : 'balance';
+    var drawn = pickStandingPose(requested);
+    if (!drawn) {
+      /* Lưới an toàn cuối (app chặn quăng khi chưa sẵn): KHÔNG vẽ ngồi/
+         prototype, chỉ trả grip đúng hình học pose yêu cầu để cần/dây
+         không vỡ, và ghi missing thật. */
+      FIGHT_STATS.missingFrames++;
+      LAST_FIGHT_DRAW = { requestedPose: requested, drawnPose: null, file: null,
+                          standing: false, missing: true };
+      var m0 = V4_CHAR[requested], h0 = m0.display_h * 0.88 * s;
+      return poseGrip(m0, poseTransform(m0, h0 * m0.aspect, h0, x, y, anim));
+    }
+    if (drawn !== requested) FIGHT_STATS.substitutions++;
+    LAST_STANDING_POSE = drawn;
+    var meta = V4_CHAR[drawn];
+    LAST_FIGHT_DRAW = { requestedPose: requested, drawnPose: drawn, file: meta.file,
+                        standing: true, missing: false };
+    /* 0,88 đồng nhất mọi tư thế: display_h gốc làm đầu sát thẻ địa điểm và
+       tay yanked che đèn; chân vẫn bám cầu, giằng co vẫn rất rõ. */
+    return drawPoseSprite(c, v4img(meta.file), meta, x, y, meta.display_h * 0.88 * s, anim);
+  } finally { FIGHT_DRAW_DEPTH--; }
 }
 function drawCatState(c, x, y, s, t, state, happy) {
   if (state === 'happy') return drawCat(c, x, y, s, t, true);
@@ -1583,8 +1715,8 @@ function drawCatState(c, x, y, s, t, state, happy) {
 }
 /* Đầu cần theo tư thế + lực căng + vị trí cá: gồng thì cần cong gập,
    bị kéo thì đầu cần bị lôi xuống phía cá, đứt thì cần bật thẳng lên. */
-function fightRodGeometry(grip, v, k) {
-  var a = v.anim, b = Math.max(0, Math.min(1.08, v.bend || 0)), t = v.t, tip, ctrl;
+function fightRodGeometry(grip, v, k, anim) {
+  var a = anim || v.anim, b = Math.max(0, Math.min(1.08, v.bend || 0)), t = v.t, tip, ctrl;
   function P(dx, dy) { return { x: grip.x + dx * k, y: grip.y + dy * k }; }
   if (a.state === 'snapped') { tip = P(72, -208); ctrl = P(40, -142); }
   else if (a.state === 'escaped') { tip = P(192, -94); ctrl = P(108, -92); }
@@ -1593,7 +1725,7 @@ function fightRodGeometry(grip, v, k) {
   else if (a.pose === 'danger') { tip = P(150 - b * 30, -12); ctrl = P(56, -132); }
   else if (a.pose === 'yanked') { tip = P(156, -(68 - b * 32)); ctrl = P(84, -74); }
   else if (a.pose === 'pullHard') { tip = P(172 - b * 68, -(140 - b * 90)); ctrl = P(92, -(126 - b * 12)); }
-  else if (a.pose === 'balance') { tip = P(204, -(132 - a.slack * 26)); ctrl = P(110, -112); }
+  else if (a.pose === 'balance') { tip = P(204, -(132 - (a.slack || 0) * 26)); ctrl = P(110, -112); }
   else { tip = P(198 - b * 58, -(160 - b * 74)); ctrl = P(106, -(134 - b * 16)); }
   if (v.fightFish && a.state !== 'snapped' && a.pose !== 'win')
     tip.x += Math.max(-16, Math.min(16, (v.fightFish.x - 560) * 0.10));
@@ -1657,8 +1789,8 @@ function drawLineSeg(c, p0, p1, sag, col, w, vib, t) {
 }
 /* Dây liên tục: đầu cần -> phao -> miệng cá. Đỏ+rung khi sắp đứt,
    võng sâu khi lỏng, đứt thì chỉ còn đoạn dây bật lại, thoát thì dây chùng. */
-function drawFightLine(c, tip, v) {
-  var f = v.fightFish, b = v.bobber, t = v.t, a = v.anim;
+function drawFightLine(c, tip, v, anim) {
+  var f = v.fightFish, b = v.bobber, t = v.t, a = anim || v.anim || {};
   var danger = a.state === 'danger' || f.tension >= 88;
   var col = danger && !f.outro ? '#ff4b3e' : f.tension >= 72 && !f.outro ? '#ffd9c9' : 'rgba(255,255,255,.96)';
   var vib = danger && !f.outro ? 4.6 : f.struggling ? 2.0 : 0.5;
@@ -1684,10 +1816,10 @@ function drawFightLine(c, tip, v) {
   }
   if (!b) { drawLineSeg(c, tip, mouth, 10, col, 2.4, vib, t); return; }
   var bobTop = { x: b.x + 6, y: b.y - 18 };
-  var sag = f.outro === 'escaped' ? 86 : 5 + a.slack * 78 + Math.max(0, 42 - f.tension) * 0.35;
+  var sag = f.outro === 'escaped' ? 86 : 5 + (a.slack || 0) * 78 + Math.max(0, 42 - f.tension) * 0.35;
   drawLineSeg(c, tip, bobTop, sag, col, danger ? 3 : 2.4, vib, t);
   if (f.outro !== 'escaped')
-    drawLineSeg(c, { x: b.x + 2, y: b.y + 4 }, mouth, 4 + a.slack * 30, col, 2.4, vib * 0.7, t);
+    drawLineSeg(c, { x: b.x + 2, y: b.y + 4 }, mouth, 4 + (a.slack || 0) * 30, col, 2.4, vib * 0.7, t);
   if (danger && !f.outro) {   /* cảnh báo sắp đứt ngay đầu cần */
     var pr = 13 + Math.sin(t * 14) * 4;
     c.strokeStyle = 'rgba(255,70,55,.9)'; c.lineWidth = 3.6;
@@ -1770,12 +1902,20 @@ function drawDockAndActors(c, v, waterY) {
   }
   drawCatState(c, X + 148, floor + 2, k, t, v.catState, v.catHappy);
   var pose = v.pose || 'idle';
-  var grip = v.anim ? drawFightCharacter(c, X + 252, floor + 2, k, t, v.anim, pose)
-                    : drawCharacter(c, X + 264, floor + 2, k, t, pose);
+  /* Cắn (và lưới an toàn giằng co/outro thiếu anim) vẫn ĐỨNG: giật mình
+     đứng dậy nắm cần, không bao giờ char-hook ngồi v3. */
+  var standAnim = v.anim || (v.phase === 'bite' || v.phase === 'fight' || v.phase === 'outro'
+    ? { pose: v.phase === 'fight' ? 'pullLight' : v.phase === 'outro' ? 'balance' : 'hook',
+        state: v.phase, cranking: false, slack: 0,
+        offsetX: v.phase === 'bite' ? Math.sin(t * 22) * 3 * k : 0, offsetY: 0,
+        rot: v.phase === 'bite' ? Math.sin(t * 22) * 0.018 : 0, squash: 1 }
+    : null);
+  var grip = standAnim ? drawFightCharacter(c, X + 252, floor + 2, k, t, standAnim)
+                       : drawCharacter(c, X + 264, floor + 2, k, t, pose);
   drawAnchored(c, 'prop-bucket', X + 378, floor + 8, 64 * k, 0.5, 1.0);
   /* cần động từ đúng grip của từng tư thế */
   var bend = v.bend || 0, tip, ctrl;
-  if (v.anim) { var fg = fightRodGeometry(grip, v, k); tip = fg.tip; ctrl = fg.ctrl; }
+  if (standAnim) { var fg = fightRodGeometry(grip, v, k, standAnim); tip = fg.tip; ctrl = fg.ctrl; }
   else if (pose === 'cast' && v.phase === 'casting') {
     var u = Math.min(1, (v.castU || 0) * 3.2), e = u * u * (3 - 2 * u);
     tip = { x: grip.x - 128 * k + e * 380 * k, y: grip.y - 150 * k - Math.sin(e * Math.PI) * 46 * k + e * 34 * k };
@@ -1809,12 +1949,12 @@ function drawDockAndActors(c, v, waterY) {
   v._dockY = floor;
   if (v.fightFish) {
     drawFightFish(c, v);
-    drawFightLine(c, tip, v);
+    drawFightLine(c, tip, v, standAnim);
     if (v.bobber) drawBobberSprite(c, v, waterY);
   } else if (v.bobber) {
     var b2 = v.bobber;
     var lineTo = { x: b2.x + 7, y: b2.y - 20 };
-    drawLineSeg(c, tip, lineTo, pose === 'hook' ? 8 : 52, 'rgba(255,255,255,.95)', 2.2, 0.3, t);
+    drawLineSeg(c, tip, lineTo, standAnim || pose === 'hook' ? 8 : 52, 'rgba(255,255,255,.95)', 2.2, 0.3, t);
     drawBobberSprite(c, v, waterY);
   }
   c.restore();
@@ -1966,7 +2106,17 @@ window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, shade: sh
   drawTank: drawTank, drawLotus: drawLotus, plant: plant, asset: asset, drawCover: drawCover,
   v3img: v3img, drawImg: drawImg, icon: icon, item: item, texture: texture, drawAnchored: drawAnchored,
   v3Ready: v3Ready, v3Failed: v3Failed, v3Requested: v3Requested,
-  preloadFight: preloadFight, v4Char: V4_CHAR, v4Cat: V4_CAT,
+  preloadFight: preloadFight, fightAssetsState: fightAssetsState,
+  lastFightDraw: function () {
+    return LAST_FIGHT_DRAW ? { requestedPose: LAST_FIGHT_DRAW.requestedPose,
+      drawnPose: LAST_FIGHT_DRAW.drawnPose, file: LAST_FIGHT_DRAW.file,
+      standing: LAST_FIGHT_DRAW.standing, missing: LAST_FIGHT_DRAW.missing } : null;
+  },
+  fightDrawStats: function () {
+    return { frames: FIGHT_STATS.frames, seatedFrames: FIGHT_STATS.seatedFrames,
+             substitutions: FIGHT_STATS.substitutions, missingFrames: FIGHT_STATS.missingFrames };
+  },
+  v4Char: V4_CHAR, v4Cat: V4_CAT,
   v4MetadataPlaceholder: V4_METADATA_PLACEHOLDER,
   v4Ready: function () { return Object.keys(V4).filter(function (k) { return V4[k].ready; }); },
   v4Failed: function () { return Object.keys(V4).filter(function (k) { return V4[k].failed; }); },

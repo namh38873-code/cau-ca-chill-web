@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v4 — giao diện Canvas dọc 720x1280, chạm một tay.
+/* Câu Cá Chill v5 — giao diện Canvas dọc 720x1280, chạm một tay.
    Logic nằm ở logic.js, hình vẽ ở art.js, âm thanh ở audio.js. */
 (function () {
 var W = 720, H = 1280, NAV_Y = 1152, HUD_H = 104;
@@ -48,6 +48,10 @@ function save(now) {
 }
 load();
 SND.setSettings(S.settings);
+/* V5: tải + giải mã 9 sprite giằng co NGAY lúc khởi động, đúng một lần ở
+   đây (art.js cũng tự preload; startPower() còn chặn quăng tới khi đủ 9/9
+   nên nhân vật không bao giờ tụt về sprite ngồi giữa lúc kéo cá). */
+if (typeof A.preloadFight === 'function') A.preloadFight();
 window.addEventListener('pagehide', function () { S.lastTick = Date.now(); save(true); });
 document.addEventListener('visibilitychange', function () { if (document.hidden) save(true); });
 
@@ -79,6 +83,7 @@ function hearts(x, y) {
 }
 function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function env() { return SHOT === 'rain' ? { hour:14, night:false, dusk:false, weather:'mua', event:'muaca' }
+  : SHOT === 'v5night' ? { hour:21, night:true, dusk:false, weather:'nang', event:null }
   : SHOT === 'night' ? { hour:21, night:true, dusk:false, weather:'nang', event:'trangtron' }
   : SHOT ? { hour:10, night:false, dusk:false, weather:'nang', event:null } : L.envAt(Date.now()); }
 
@@ -294,7 +299,7 @@ function drawHUD() {
   vg.addColorStop(0, '#ff9a76'); vg.addColorStop(1, '#d94f33');
   c.fillStyle = vg; A.rr(c, 116 + tw, 18, 48, 32, 10); c.fill();
   c.strokeStyle = 'rgba(90,45,20,.8)'; c.lineWidth = 2; A.rr(c, 117 + tw, 19, 46, 30, 9); c.stroke();
-  txt('v4', 140 + tw, 35, 22, '#ffffff', 'center', 900);
+  txt('v5', 140 + tw, 35, 22, '#ffffff', 'center', 900);
   A.icon(c, 'star-exp', 116, 72, 34);
   bar(138, 62, 208, 17, S.exp / L.expNeed(S.level), '#4fe0c2', 'rgba(10,30,40,.65)');
   txt(S.exp + '/' + L.expNeed(S.level) + ' EXP', 138, 93, 17, 'rgba(230,248,242,.85)', 'left', 700);
@@ -524,15 +529,47 @@ function updateFightAnim(dt) {
     stepFightAnimator(FA, fightCtx(), dt);
 }
 
+/* V5 — KHÓA TƯ THẾ ĐỨNG SAU GIẰNG CO.
+   Hết outro không tụt thẳng về sprite ngồi nữa: thắng thì đứng giơ cần
+   (win) sau popup kết quả cho tới khi popup đóng hẳn (nút nào đóng cũng
+   vậy — sceneView tự thấy modal == null); đứt/thoát thì đứng giữ thăng
+   bằng một lúc ngắn rồi mới ngồi lại. anim tổng hợp cấp ĐỦ trường như
+   snapshot fight thật, chỉ không có fishPos/bobber: art.js hiện tại đã
+   an toàn với v.anim mà không v.fightFish/v.bobber (fightRodGeometry chỉ
+   cần state/pose/slack + v.bend, cranking tắt, dây chỉ vẽ khi có cá/phao).
+   Bite không cần anim giả ở đây — art.js tự vẽ đứng khi phase 'bite'. */
+var postFight = null;
+function postFightAnim() {
+  if (!postFight) return null;
+  if (fishing.phase !== 'idle' || (postFight.modal && !modal) || T >= postFight.until) {
+    postFight = null; return null;
+  }
+  var pf = postFight, age = Math.max(0, T - pf.t0), k = 1 - Math.exp(-age * 6);
+  function mix(a, b) { return a + (b - a) * k; }   /* tiếp nối lò xo của outro, không giật hình */
+  return { state: pf.state, pose: pf.pose, cat: pf.cat, cranking: false,
+    offsetX: mix(pf.from.offsetX, pf.pose === 'win' ? 2 : pf.state === 'snapped' ? -10 : -2),
+    offsetY: pf.pose === 'win' ? -Math.abs(Math.sin(T * 7)) * 6 : mix(pf.from.offsetY, 0),
+    rot: mix(pf.from.rot, pf.pose === 'win' ? -0.012 : 0.006),
+    squash: mix(pf.from.squash, pf.pose === 'win' ? 1.012 : 1),
+    shake: { x: 0, y: 0 }, slack: pf.pose === 'win' ? 0 : 1, amp: 1, surge: 0,
+    cycle: 0, transitions: 0, fishPos: null, bobber: null,
+    tension: null, progress: null, struggling: null, postFight: true };
+}
+function fightAssets() {
+  return typeof A.fightAssetsState === 'function' ? A.fightAssetsState() : null;
+}
+
 function sceneView() {
   var e = env(), loc = L.LOCATIONS[S.loc], ph = fishing.phase;
   var inFight = (ph === 'fight' || ph === 'outro') && fishing.fight;
   if (inFight && !FA.fish) stepFightAnimator(FA, fightCtx(), 0.001);
-  var snap = inFight ? fightAnimSnapshot(FA, fishing.fight) : null;
-  /* pose v3 chỉ còn là fallback khi sprite v4 chưa tải/lỗi */
+  var post = inFight ? null : postFightAnim();   /* đứng sau popup / sau đứt-thoát */
+  var snap = inFight ? fightAnimSnapshot(FA, fishing.fight) : post;
+  /* pose v3 chỉ là tên dự phòng truyền kèm; v5 art.js không vẽ ngồi khi có
+     v.anim (fight/outro/sau giằng co) hay khi phase 'bite' */
   var fallback = { hook:'hook', pullLight:'reel', pullHard:'reel', yanked:'reel',
                    balance:'reel', danger:'reel', win:'happy' };
-  var pose = inFight ? (fallback[snap.pose] || 'reel')
+  var pose = snap ? (fallback[snap.pose] || 'reel')
     : ph === 'bite' ? 'hook'
     : ph === 'power' || ph === 'casting' ? 'cast'
     : ph === 'idle' && T < charHappyUntil ? 'happy' : 'idle';
@@ -540,10 +577,11 @@ function sceneView() {
     : ph === 'outro' ? (fishing.outro.kind === 'caught'
         ? 0.72 - L.clamp(fishing.outro.t / fishing.outro.dur, 0, 1) * 0.5
         : fishing.outro.kind === 'snapped' ? 0.04 : 0.10)
+    : post ? (post.pose === 'win' ? 0.22 : 0.05)
     : ph === 'power' ? fishing.power * 0.55 : ph === 'bite' ? 0.6 : 0.12;
   var v = { x:0, y:HUD_H, w:W, h:824, loc:loc, env:e, t:T, corner:S.corner,
     rodColor: L.rodOf(S).color, pose: pose, phase: ph, anim: snap,
-    catState: inFight ? snap.cat
+    catState: snap ? snap.cat
       : ph === 'bite' ? (fishing.timer < 0.55 ? 'startled' : 'watch')
       : ph === 'waiting' && fishing.nibble ? 'watch' : null,
     castU: ph === 'casting' ? Math.min(1, fishing.timer) : 0,
@@ -632,6 +670,210 @@ function chip(x, y, w, label, sub, iconPath) {
   fitTxt(label, tx, y + 23, 22, INK, 'center', w - (iconPath ? 86 : 14), 900);
   fitTxt(sub, tx, y + 50, 18, MUTED, 'center', w - (iconPath ? 86 : 14), 700);
 }
+/* ================================================================
+   V5 — ĐỒNG HỒ KÉO CÁ (thay dải màu phẳng v4)
+   Một cụm duy nhất trong vùng y=928..1152: bảng gỗ sáng + mặt giấy kem,
+   nẹp/đinh tán đồng thau, rãnh lõm sơn 4 vùng theo safeLo/safeHi/92 THẬT,
+   kim là phao painted + kim kim loại, đường nước "cá về bờ" có cá thật
+   của lượt câu bơi tới giỏ, dưới là nút giữ to. Chỉ hiển thị: cân bằng
+   giữ/nhả và mọi số liệu logic.js giữ nguyên.
+   Số đo (tương đối y=928): bảng 10,5 700x136 · mặt giấy 20,13 680x120 ·
+   rãnh lực 78,54 564x36, thang 0-100 là 108..612 (= rãnh thụt vào đúng
+   bán kính kim 30 nên kim ở 0% chạm mép trái rãnh, 100% chạm mép phải,
+   không bao giờ bị cắt mà vẫn thẳng hàng với biên vùng) · đường nước
+   78,105 564x20, cá 78 rộng chạy tâm 117..603 · nút 56,148 608x70.
+   ================================================================ */
+var lastGaugeLayout = null;
+function drawFightGauge(f, y) {
+  var ten = L.clamp(f.tension, 0, 100), prog = L.clamp(f.progress, 0, 100);
+  var state = (f.tension >= 92 || f.over > 0) ? 'danger'
+    : f.struggling ? 'struggle'
+    : f.tension < f.safeLo ? 'loose'
+    : f.tension > f.safeHi ? 'high' : 'good';
+  var status = { loose: 'Dây lỏng — giữ kéo',
+                 good: pointer.held ? 'Kéo tốt!' : 'Vùng tốt — giữ kéo',
+                 struggle: 'Cá giãy — NHẢ ra!', high: 'Hơi căng — nhả bớt',
+                 danger: 'SẮP ĐỨT — nhả ngay!' }[state];
+  var ink = { loose:'#2d5f7d', good:'#0a6e61', struggle:'#b45a08',
+              high:'#a86a06', danger:'#b92c1e' }[state];
+  var stateIcon = { loose:'items/upgrade-line', good:'icons/splash',
+                    struggle:'icons/warning', high:'icons/warning',
+                    danger:'icons/warning' }[state];
+  /* nút luôn chứa 'KÉO' để người chơi tự động trong test cũ tìm thấy */
+  var btnLabel = state === 'danger' ? 'NHẢ KÉO NGAY!'
+    : state === 'struggle' ? 'NHẢ KÉO RA!'
+    : state === 'high' ? 'NHẢ BỚT KÉO'
+    : pointer.held ? 'ĐANG KÉO...' : 'GIỮ ĐỂ KÉO CÁ';
+  var gx = 78, gw = 564, gy = y + 54, gh = 36, markerR = 30;
+  var scaleX = gx + markerR, scaleW = gw - markerR * 2;
+  var mx = scaleX + scaleW * ten / 100;
+  var tx = 78, tw = 564, ty = y + 105, fishR = 39;
+  var fishX = tx + fishR + (tw - fishR * 2) * prog / 100;
+  var shakeX = state === 'danger' ? Math.sin(T * 46) * 2.4 : 0;
+  var shakeY = state === 'danger' ? Math.cos(T * 39) * 1.3 : 0;
+  /* tọa độ GỐC (rung sắp đứt dịch cả bảng+rãnh+kim cùng nhau nên kim vẫn
+     trong rãnh); test chứng minh markerX±markerR nằm trong x..x+w */
+  lastGaugeLayout = { x: gx, y: gy, w: gw, h: gh, scaleX: scaleX, scaleW: scaleW,
+    markerX: mx, markerR: markerR, tension: f.tension, progress: f.progress,
+    state: state, status: status, safeLo: f.safeLo, safeHi: f.safeHi, snapAt: 92,
+    trackX: tx, trackY: ty, trackW: tw, fishX: fishX, fishR: fishR,
+    shakeX: shakeX, shakeY: shakeY, buttonLabel: btnLabel,
+    panel: { x: 10, y: y + 5, w: 700, h: 136 },
+    button: { x: 56, y: y + 148, w: 608, h: 70 } };
+
+  c.save(); c.translate(shakeX, shakeY);
+  /* bảng gỗ + mặt giấy + nẹp đồng thau + đinh tán */
+  c.save(); c.shadowColor = 'rgba(5,22,32,.55)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
+  c.fillStyle = '#6e5233'; A.rr(c, 10, y + 5, 700, 136, 22); c.fill(); c.restore();
+  A.texture(c, 'wood-light', 10, y + 5, 700, 136, 22, 'rgba(96,62,28,.22)');
+  c.strokeStyle = '#5d4225'; c.lineWidth = 3.5; A.rr(c, 11.5, y + 6.5, 697, 133, 21); c.stroke();
+  A.texture(c, 'paper-cream', 20, y + 13, 680, 120, 16);
+  c.save(); A.rr(c, 20, y + 13, 680, 120, 16); c.clip();
+  var face = c.createLinearGradient(0, y + 13, 0, y + 133);
+  face.addColorStop(0, 'rgba(255,255,255,.36)'); face.addColorStop(0.3, 'rgba(255,255,255,0)');
+  face.addColorStop(1, 'rgba(140,100,55,.16)');
+  c.fillStyle = face; c.fillRect(20, y + 13, 680, 120); c.restore();
+  c.strokeStyle = 'rgba(122,90,54,.85)'; c.lineWidth = 2.4; A.rr(c, 21, y + 14, 678, 118, 15); c.stroke();
+  c.strokeStyle = state === 'danger'
+      ? 'rgba(220,55,35,' + (0.55 + Math.sin(T * 13) * 0.35) + ')'
+      : state === 'struggle' ? 'rgba(217,122,22,.85)' : 'rgba(201,151,63,.75)';
+  c.lineWidth = state === 'danger' || state === 'struggle' ? 4 : 2;
+  A.rr(c, 14, y + 9, 692, 128, 19); c.stroke();
+  [[26, y + 21], [694, y + 21], [26, y + 125], [694, y + 125]].forEach(function (n) {
+    A.circ(c, n[0], n[1], 5, '#8a6a35'); A.circ(c, n[0] - 1.4, n[1] - 1.4, 2.1, '#f0d79a');
+  });
+
+  /* hàng trạng thái: một dòng duy nhất, icon painted + thẻ tiến độ bờ */
+  var med = c.createRadialGradient(50, y + 22, 3, 58, y + 30, 24);
+  med.addColorStop(0, '#f4dc9e'); med.addColorStop(0.65, '#c9973f'); med.addColorStop(1, '#8a6a35');
+  c.fillStyle = med; c.beginPath(); c.arc(58, y + 30, 22, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#6e5233'; c.lineWidth = 2.4; c.stroke();
+  A.drawImg(c, stateIcon, 58, y + 30, 40, 40, { shadow: true });
+  fitTxt(status, 90, y + 31, 29, ink, 'left', 438, 900);
+  A.texture(c, 'wood-dark-teal', 544, y + 12, 144, 36, 18, 'rgba(5,28,38,.25)');
+  c.strokeStyle = '#c9973f'; c.lineWidth = 2.2; A.rr(c, 545, y + 13, 142, 34, 17); c.stroke();
+  A.icon(c, 'fish', 572, y + 30, 38);
+  fitTxt('Bờ ' + Math.round(prog) + '%', 596, y + 31, 24, '#ffe79a', 'left', 84, 900);
+
+  /* rãnh lực căng lõm: sơn trầm có vân giấy, phần đã căng sáng lên tới kim */
+  txt('LỎNG', 46, gy + gh / 2 + 1, 17, '#2d5f7d', 'center', 900);
+  txt('ĐỨT', 676, gy + gh / 2 + 1, 17, '#b92c1e', 'center', 900);
+  c.save(); A.rr(c, gx, gy, gw, gh, 16); c.clip();
+  c.fillStyle = '#3a2c1e'; c.fillRect(gx, gy, gw, gh);        /* hai đầu rãnh gỗ tối */
+  [[0, f.safeLo, '#35719b'], [f.safeLo, f.safeHi, '#17976a'],
+   [f.safeHi, 92, '#e0951c'], [92, 100, '#d13a28']].forEach(function (z) {
+    if (z[1] <= z[0]) return;    /* safeHi có thể >= 92: bỏ vùng vàng, đỏ vẽ đè đúng 92-100 */
+    var zg = c.createLinearGradient(0, gy, 0, gy + gh);
+    zg.addColorStop(0, A.shade(z[2], 1.14)); zg.addColorStop(0.5, z[2]);
+    zg.addColorStop(1, A.shade(z[2], 0.74));
+    c.fillStyle = zg;
+    c.fillRect(scaleX + scaleW * z[0] / 100, gy, scaleW * (z[1] - z[0]) / 100 + 1, gh);
+  });
+  c.globalAlpha = 0.09; A.texture(c, 'paper-cream', gx, gy, gw, gh, 16); c.globalAlpha = 1;
+  for (var i = 0; i < 46; i++) {                                /* vệt sơn xác định, không nhấp nháy */
+    c.globalAlpha = 0.04 + A.hash(i * 3) * 0.06;
+    c.fillStyle = i % 2 ? '#ffffff' : '#2a1c0e';
+    c.beginPath();
+    c.ellipse(gx + 12 + A.hash(i * 13) * (gw - 24), gy + 5 + A.hash(i * 7) * (gh - 10),
+      5 + A.hash(i) * 13, 1.6 + A.hash(i * 5) * 2, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  if (ten > 0) {                                                /* dây đã căng: sáng + lõi phát sáng */
+    c.fillStyle = state === 'danger' ? 'rgba(255,120,85,.18)' : 'rgba(255,238,180,.16)';
+    c.fillRect(scaleX, gy, mx - scaleX, gh);
+    c.save();
+    c.shadowColor = state === 'danger' ? '#ff4b3e' : state === 'struggle' ? '#f2a541' : '#ffe79a';
+    c.shadowBlur = 11; c.strokeStyle = '#fff3cf'; c.lineWidth = 4.5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(scaleX, gy + gh / 2); c.lineTo(mx, gy + gh / 2); c.stroke();
+    c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.8; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(scaleX, gy + gh / 2); c.lineTo(mx, gy + gh / 2); c.stroke();
+  }
+  var inset = c.createLinearGradient(0, gy, 0, gy + gh);       /* bóng trong của rãnh lõm */
+  inset.addColorStop(0, 'rgba(30,18,8,.36)'); inset.addColorStop(0.32, 'rgba(30,18,8,0)');
+  inset.addColorStop(0.82, 'rgba(255,245,215,0)'); inset.addColorStop(1, 'rgba(255,245,215,.22)');
+  c.fillStyle = inset; c.fillRect(gx, gy, gw, gh);
+  c.strokeStyle = 'rgba(255,246,220,.60)'; c.lineWidth = 2; c.lineCap = 'round';
+  for (i = 1; i < 10; i++) {                                    /* vạch chia mỗi 10 */
+    var vx = scaleX + scaleW * i / 10;
+    c.beginPath(); c.moveTo(vx, gy + 3); c.lineTo(vx, gy + 9); c.stroke();
+    c.beginPath(); c.moveTo(vx, gy + gh - 9); c.lineTo(vx, gy + gh - 3); c.stroke();
+  }
+  [f.safeLo, f.safeHi, 92].forEach(function (b) {               /* nẹp đồng ở biên vùng thật */
+    var bx2 = scaleX + scaleW * L.clamp(b, 0, 100) / 100;
+    c.fillStyle = 'rgba(42,28,14,.85)'; c.fillRect(bx2 - 2.6, gy, 5.2, gh);
+    c.fillStyle = '#e8c47a'; c.fillRect(bx2 - 1.2, gy, 2.4, gh);
+  });
+  c.restore();
+  c.strokeStyle = '#4a3520'; c.lineWidth = 3.5; A.rr(c, gx + 1, gy + 1, gw - 2, gh - 2, 15); c.stroke();
+  c.strokeStyle = 'rgba(232,196,122,.8)'; c.lineWidth = 1.8; A.rr(c, gx + 4, gy + 4, gw - 8, gh - 8, 12); c.stroke();
+  [f.safeLo, f.safeHi, 92].forEach(function (b) {
+    var bx2 = scaleX + scaleW * L.clamp(b, 0, 100) / 100;
+    A.circ(c, bx2, gy, 4.2, '#8a6a35'); A.circ(c, bx2 - 1.2, gy - 1.2, 1.8, '#f0d79a');
+  });
+  /* kim: vạch kim loại xuyên rãnh + phao painted to rõ, luôn trọn trong rãnh */
+  if (state === 'danger' || state === 'struggle') {
+    var glow = c.createRadialGradient(mx, gy + gh / 2, 4, mx, gy + gh / 2, 52);
+    glow.addColorStop(0, state === 'danger' ? 'rgba(255,70,45,.55)' : 'rgba(242,165,65,.45)');
+    glow.addColorStop(1, 'rgba(255,70,45,0)');
+    c.fillStyle = glow; c.fillRect(mx - 54, gy + gh / 2 - 54, 108, 108);
+  }
+  c.save(); c.shadowColor = 'rgba(30,18,8,.5)'; c.shadowBlur = 6; c.shadowOffsetY = 3;
+  c.fillStyle = '#3d2c18'; A.rr(c, mx - 4.5, gy - 8, 9, gh + 16, 4.5); c.fill(); c.restore();
+  var needle = c.createLinearGradient(mx - 3, 0, mx + 3, 0);
+  needle.addColorStop(0, '#8a6a35'); needle.addColorStop(0.5, '#f4dc9e'); needle.addColorStop(1, '#8a6a35');
+  c.fillStyle = needle; A.rr(c, mx - 2.6, gy - 8, 5.2, gh + 16, 2.6); c.fill();
+  A.item(c, 'bobber', mx, gy + gh / 2, markerR * 2, markerR * 2, { shadow: true });
+
+  /* đường nước cá về bờ: sóng + cá thật của lượt này bơi tới giỏ */
+  A.icon(c, 'splash', 46, ty + 10, 40);
+  c.save(); A.rr(c, tx, ty, tw, 20, 10); c.clip();
+  var water = c.createLinearGradient(0, ty, 0, ty + 20);
+  water.addColorStop(0, '#1d6a82'); water.addColorStop(1, '#0f4156');
+  c.fillStyle = water; c.fillRect(tx, ty, tw, 20);
+  if (prog > 0) {
+    var done = c.createLinearGradient(0, ty, 0, ty + 20);
+    done.addColorStop(0, '#3ec9b8'); done.addColorStop(1, '#17807e');
+    c.fillStyle = done; c.fillRect(tx, ty, fishX - tx, 20);
+  }
+  [0, 1].forEach(function (row) {
+    c.strokeStyle = row ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.55)';
+    c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+    for (var wx = 0; wx <= tw; wx += 8) {
+      var wy = ty + 6 + row * 7 + Math.sin(wx * 0.055 + T * 3.2 + row * 2.1) * 2.4;
+      if (wx === 0) c.moveTo(tx + wx, wy); else c.lineTo(tx + wx, wy);
+    }
+    c.stroke();
+  });
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4;
+  for (i = 0; i < 14; i++) {
+    var bubX = tx + 16 + A.hash(i * 11) * Math.max(20, fishX - tx - 20);
+    if (bubX < fishX) { c.beginPath();
+      c.arc(bubX, ty + 4 + A.hash(i * 7) * 10, 1.6 + A.hash(i) * 2.4, 0, Math.PI * 2); c.stroke(); }
+  }
+  var tinset = c.createLinearGradient(0, ty, 0, ty + 20);
+  tinset.addColorStop(0, 'rgba(8,30,44,.5)'); tinset.addColorStop(0.4, 'rgba(8,30,44,0)');
+  tinset.addColorStop(1, 'rgba(255,245,215,.16)');
+  c.fillStyle = tinset; c.fillRect(tx, ty, tw, 20);
+  c.restore();
+  c.strokeStyle = '#4a3520'; c.lineWidth = 3; A.rr(c, tx + 1, ty + 1, tw - 2, 18, 9); c.stroke();
+  c.strokeStyle = 'rgba(232,196,122,.75)'; c.lineWidth = 1.6; A.rr(c, tx + 3.5, ty + 3.5, tw - 7, 13, 7); c.stroke();
+  A.drawFish(c, L.SPECIES_BY_ID[f.fish.sp], f.fish.variant, fishX, ty + 10, fishR * 2, 1, T,
+    { maxH: 40, phase: 1.2 });
+  A.drawImg(c, 'prop-basket', 674, ty + 9, 50, 50, { shadow: true });
+  c.restore();                                                  /* hết rung: nút đứng yên để bấm */
+
+  var hold = btn(56, y + 148, 608, 70, btnLabel, null,
+    { color: state === 'danger' ? '#c73325'
+           : state === 'struggle' || state === 'high' ? '#d97a16'
+           : pointer.held ? '#e08a12' : CORAL,
+      size: 33,
+      icon: state === 'danger' || state === 'struggle' || state === 'high'
+        ? 'icons/warning' : 'icons/nav-fish',
+      iconSize: 64 });
+  hold.o.holdZone = true;
+}
 function drawFishControls(e) {
   var y = HUD_H + 824;
   A.texture(c, 'wood-dark-teal', 0, y, W, NAV_Y - y, 0, 'rgba(5,28,38,.30)');
@@ -644,33 +886,7 @@ function drawFishControls(e) {
       W / 2 + 30, y + 112, 38, okind === 'caught' ? '#7ff0d8' : '#ffb59d', 'center', 900);
     return;   /* khóa input trong outro ngắn, không nút giữ/đổi mồi */
   }
-  if (fishing.phase === 'fight' && fishing.fight) {
-    var f = fishing.fight;
-    A.icon(c, f.struggling ? 'warning' : 'splash', 42, y + 24, 42);
-    txt('Lực căng dây', 70, y + 26, 22, '#fff3d9', 'left', 900);
-    txt(f.struggling ? 'Cá đang giãy — NHẢ ra!' : 'Giữ kéo khi kim trong vùng xanh',
-      W - 28, y + 26, 22, f.struggling ? '#ffb59d' : '#7ff0d8', 'right', 800);
-    /* thanh lực căng */
-    var bx = 28, bw = W - 56, by = y + 44;
-    c.fillStyle = '#33566e'; A.rr(c, bx - 4, by - 4, bw + 8, 42, 16); c.fill();
-    c.fillStyle = '#3d7fa8'; A.rr(c, bx, by, bw * f.safeLo / 100, 34, 12); c.fill();
-    c.fillStyle = '#2ecc8f';
-    c.fillRect(bx + bw * f.safeLo / 100, by, bw * (f.safeHi - f.safeLo) / 100, 34);
-    c.fillStyle = '#f2b52e'; c.fillRect(bx + bw * f.safeHi / 100, by, bw * (92 - f.safeHi) / 100, 34);
-    c.fillStyle = '#e83a3a'; A.rr(c, bx + bw * 0.92, by, bw * 0.08, 34, 12); c.fill();
-    txt('LỎNG', bx + bw * f.safeLo / 200, by + 18, 16, '#fff', 'center', 900);
-    txt('ĐỨT!', bx + bw * 0.96, by + 18, 16, '#fff', 'center', 900);
-    var mx = bx + bw * L.clamp(f.tension, 0, 100) / 100;
-    c.fillStyle = '#ffffff'; A.rr(c, mx - 7, by - 9, 14, 52, 7); c.fill();
-    c.strokeStyle = '#173a4a'; c.lineWidth = 3; A.rr(c, mx - 7, by - 9, 14, 52, 7); c.stroke();
-    txt('Cá về bờ', 28, y + 108, 22, '#fff3d9', 'left', 900);
-    bar(150, y + 96, W - 178, 24, f.progress / 100, '#4fe0c2', 'rgba(255,255,255,.18)');
-    A.icon(c, 'fish', 150 + (W - 178) * f.progress / 100, y + 108, 48, { shadow: true });
-    var hold = btn(90, y + 134, W - 180, 82, pointer.held ? 'ĐANG KÉO...' : 'GIỮ ĐỂ KÉO CÁ', null,
-      { color: pointer.held ? '#e08a12' : CORAL, size: 34, icon:'icons/nav-fish', iconSize:72 });
-    hold.o.holdZone = true;
-    return;
-  }
+  if (fishing.phase === 'fight' && fishing.fight) { drawFightGauge(fishing.fight, y); return; }
   chip(20, y + 12, 252, rod.name, 'Lực x' + L.gear(S).power.toFixed(2) + ' · hiếm +' + Math.round(L.gear(S).rare * 100) + '%', 'items/rod-' + rod.id);
   chip(284, y + 12, 216, bait.name,
     bait.pack ? 'Còn ' + (S.baits[bait.id] || 0) + ' mồi' : 'Mồi miễn phí', 'items/bait-' + bait.id);
@@ -741,11 +957,29 @@ function resetFishing() {
   fishing = { phase:'idle', power:0, powerDir:1, quality:0, bobber:null, timer:0,
               biteAt:0, fight:null, castFrom:null, castTo:null, nibble:0, result:null,
               fightOriginX:0, outro:null };
-  FA = makeFightAnim();
+  FA = makeFightAnim(); postFight = null;
 }
+var lastGateToast = -9;
 function startPower() {
-  if (L.basketFull(S)) { toast('Giỏ đầy rồi! Bán cá hoặc nâng giỏ đã nhé'); return; }
+  if (L.basketFull(S)) { toast('Giỏ đầy rồi! Bán cá hoặc nâng giỏ đã nhé'); return false; }
+  /* V5 gate tải: chưa đủ 9/9 sprite giằng co thì chưa cho quăng, để lúc cá
+     cắn/kéo không bao giờ phải mượn sprite ngồi. Chỉ chặn đúng lượt quăng
+     này (màn khác chơi bình thường, SHOT đặt fight trực tiếp nên không bị
+     chặn); tải xong người chơi chạm lại là quăng được ngay. */
+  if (!SHOT) {
+    var st = fightAssets();
+    if (st && !st.allReady) {
+      if (typeof A.preloadFight === 'function') A.preloadFight();
+      if (T - lastGateToast > 1.6) {          /* không spam toast mỗi chạm */
+        lastGateToast = T;
+        toast('Đang tải nhân vật... ' + (st.ready || 0) + '/' + (st.total || 9));
+      }
+      return false;
+    }
+  }
+  postFight = null;
   fishing.phase = 'power'; fishing.power = 0; fishing.powerDir = 1;
+  return true;
 }
 function releaseCast() {
   var p = fishing.power;
@@ -755,7 +989,6 @@ function releaseCast() {
   fishing.castTo = { x: 420 + p * 245, y: HUD_H + 824 * 0.52 + 4 };
   fishing.bobber = { x: fishing.castFrom.x, y: fishing.castFrom.y };
   S.stats.casts++; L.bump(S, 'cast'); L.useBait(S);
-  A.preloadFight();   /* tải sprite giằng co trong lúc chờ cắn, không trắng lúc giật */
   SND.play('cast'); save();
 }
 function hookFish() {
@@ -765,7 +998,7 @@ function hookFish() {
   fishing.fight = L.createFight(S, res.fish, Math.random);
   fishing.phase = 'fight'; hookUntil = T + 0.5;
   fishing.fightOriginX = fishing.bobber.x; fishing.outro = null;
-  FA = makeFightAnim(); A.preloadFight();
+  FA = makeFightAnim();
   stepFightAnimator(FA, fightCtx(), 0.001);
   burst(fishing.bobber.x, HUD_H + 824 * 0.52, 'drop', 22);
   SND.play('splash');
@@ -821,15 +1054,25 @@ function startOutro(kind) {
 }
 function finishOutro() {
   var o = fishing.outro, res = fishing.result;
-  resetFishing();
+  var carry = { offsetX: FA.offsetX, offsetY: FA.offsetY, rot: FA.rot, squash: FA.squash };
+  resetFishing();                              /* xóa postFight cũ, đặt mới ở dưới */
   if (!o) return;
   if (o.kind === 'caught' && o.pending) {
     modal = o.pending.modal; modal.at = T; catchSound(res);
     charHappyUntil = T + 6; catHappyUntil = T + 3;
+    /* đứng giơ cần sau popup cho tới khi popup đóng (mọi nút đóng đều được) */
+    postFight = { pose:'win', state:'win', cat:'happy', modal:true,
+                  t0:T, until:T + 86400, from:carry };
     if (o.pending.ups) levelUpToast();
-  } else if (o.kind === 'snapped')
+  } else if (o.kind === 'snapped') {
+    postFight = { pose:'balance', state:'snapped', cat:'startled', modal:false,
+                  t0:T, until:T + 1.2, from:carry };
     toast('Đứt dây! Cá to quá — nhả tay khi cá giãy, hoặc nâng dây/cần');
-  else if (o.kind === 'escaped') toast('Dây lỏng quá lâu, cá thoát mất rồi');
+  } else if (o.kind === 'escaped') {
+    postFight = { pose:'balance', state:'escaped', cat:'watch', modal:false,
+                  t0:T, until:T + 1.0, from:carry };
+    toast('Dây lỏng quá lâu, cá thoát mất rồi');
+  }
   save(true);
 }
 function levelUpToast() {
@@ -859,7 +1102,7 @@ function updateFishing(dt) {
   } else if (f.phase === 'waiting') {
     f.timer += dt;
     f.nibble = (f.timer > f.biteAt - 1.1 && f.timer < f.biteAt) || Math.sin(f.timer * 2.1) > 0.93 ? 1 : 0;
-    if (f.timer >= f.biteAt) { f.phase = 'bite'; f.timer = 0; A.preloadFight(); SND.play('bite');
+    if (f.timer >= f.biteAt) { f.phase = 'bite'; f.timer = 0; SND.play('bite');
       burst(f.bobber.x, HUD_H + 824 * 0.52, 'drop', 18); if (navigator.vibrate) navigator.vibrate(60); }
   } else if (f.phase === 'bite') {
     f.timer += dt;
@@ -1338,7 +1581,7 @@ function toggleRow(y, icon, label, desc, on, cb) {
 }
 function drawMore() {
   screenBg();
-  heading('Thêm', L.titleOf(S) + ' · cấp ' + S.level + ' · Câu Cá Chill v4', 'nav-settings');
+  heading('Thêm', L.titleOf(S) + ' · cấp ' + S.level + ' · Câu Cá Chill v5', 'nav-settings');
   var y = HUD_H + 112;
   panel(20, y, W - 40, 168, 26);
   c.save(); A.rr(c, 36, y + 16, 250, 136, 20); c.clip();
@@ -1369,7 +1612,7 @@ function drawMore() {
     W / 2, y + 682, 21, MUTED, 'center', 700);
   btn(190, y + 714, 340, 66, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
     { color: '#ffffff', textColor: '#c94a4a', size: 24, stroke: 'rgba(201,74,74,.55)', icon:'icons/trash', iconSize:52 });
-  txt('Câu Cá Chill v4 · 6 địa điểm · 72 loài cá · làm để chill', W / 2, NAV_Y - 30, 19, MUTED, 'center', 700);
+  txt('Câu Cá Chill v5 · 6 địa điểm · 72 loài cá · làm để chill', W / 2, NAV_Y - 30, 19, MUTED, 'center', 700);
 }
 
 /* ---------------- Hộp thoại ---------------- */
@@ -1679,7 +1922,7 @@ canvas.addEventListener('pointerdown', function (ev) {
   pointer.id = ev.pointerId; pointer.downBtn = b;
   if (b && b.o.holdZone) pointer.held = true;
   else if (b && b.o.fishButton) {
-    if (fishing.phase === 'idle') { startPower(); pointer.held = true; }
+    if (fishing.phase === 'idle') pointer.held = !!startPower();
     else if (fishing.phase === 'bite' || fishing.phase === 'waiting') fishButtonTap();
   }
 });
@@ -1699,14 +1942,13 @@ canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
 /* ---------------- Vòng lặp ---------------- */
 var last = performance.now(), tickTimer = 0, saveTick = 0;
 function frame(nowMs) {
-  if (!SHOT) setTimeout(function () { A.preloadFight(); }, 5000);   /* tải nhẹ lúc rảnh */
-requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
   var dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
   if (window.innerWidth !== _fitW || window.innerHeight !== _fitH) {
     _fitW = window.innerWidth; _fitH = window.innerHeight; fit();
   }
-  var v4shot = SHOT && SHOT.indexOf('v4') === 0;
-  if (v4shot) T = 4.2; else T += dt;   /* shot v4: đóng băng thời gian để QA đúng khoảnh khắc */
+  var frozenShot = SHOT && (SHOT.indexOf('v4') === 0 || SHOT.indexOf('v5') === 0);
+  if (frozenShot) T = 4.2; else T += dt;   /* shot v4/v5: đóng băng thời gian để QA đúng khoảnh khắc */
   S.playSeconds += dt;
   tickTimer += dt; saveTick += dt;
   if (tickTimer > 20) { tickTimer = 0; L.ensureQuests(S, Date.now()); L.tick(S, Date.now()); }
@@ -1714,7 +1956,7 @@ requestAnimationFrame(frame);
   if (foodFx > 0) foodFx = Math.max(0, foodFx - dt * 0.35);
   if (!SHOT) updateFishing(dt);   /* ?shot= đóng băng phase để chụp đúng trạng thái */
   if (!SHOT) updateFightAnim(dt);
-  if (!v4shot) ambient.forEach(function (a) {
+  if (!frozenShot) ambient.forEach(function (a) {
     a.x += a.dir * a.speed * dt;
     a.y = a.baseY + Math.sin(T * 0.9 + a.phase) * 20;
     if (a.x > W - 60) a.dir = -1;
@@ -1762,25 +2004,72 @@ requestAnimationFrame(frame);
 }
 
 /* ---------------- Dữ liệu mẫu cho ảnh chụp / kiểm thử (?shot=...) ---------------- */
-/* Shot v4 xác định: đặt gameplay thật rồi chạy animator tới trạng thái ổn
-   định; frame() đóng băng T=4.2 + không updateFishing nên không trôi. */
-function seedFightShot(cfg) {
-  T = 4.2; S.loc = 2; ambientLoc = -1; ensureAmbient();
-  ambient.forEach(function (a, i) { a.x = 90 + i * 74; a.baseY = a.y = 700 + (i % 3) * 66; });
-  var fish = L.makeFish(L.SPECIES_BY_ID.hosen10, function () { return 0.62; }, {});
-  fishing.phase = cfg.outro ? 'outro' : 'fight';
+/* Đặt một lượt giằng co THẬT (fight/outro/bite) cho shot lẫn test trình
+   duyệt: cfg {loc, fishId, tension, progress, struggling, held, phase,
+   outroKind|outro, outroT, from, safeLo, safeHi, over, hook, time}.
+   Shot đóng băng nên giữ safeLo/safeHi 22/78 + pha sóng 3 như v4; test
+   sống thì giữ vùng an toàn thật theo đồ nghề và chọn pha sóng khớp
+   struggling yêu cầu (stepFight tính lại struggling từ sóng mỗi frame,
+   đặt bừa là nó tự lật ngay frame sau). */
+function pickWavePhase(time, struggling) {
+  var best = 0, bestScore = -1e9;
+  for (var ph = 0; ph < 10; ph += 0.05) {
+    var wave = Math.sin(time * 1.7 + ph) + Math.sin(time * 4.3 + ph * 2) * 0.55;
+    var score = struggling ? wave : -wave;
+    if (score > bestScore) { bestScore = score; best = ph; }
+  }
+  return best;
+}
+function placeFight(cfg, shot) {
+  cfg = cfg || {};
+  var kind = cfg.outroKind || cfg.outro || null;
+  var phase = cfg.phase || (kind ? 'outro' : 'fight');
+  if (phase === 'outro' && !kind) kind = 'caught';
+  var sp = cfg.fishId ? L.SPECIES_BY_ID[cfg.fishId] : null;
+  S.loc = cfg.loc !== undefined ? cfg.loc : sp ? sp.loc : 2;
+  if (!sp) sp = cfg.loc !== undefined
+    ? L.SPECIES.filter(function (x) { return x.loc === S.loc; })[8]
+    : L.SPECIES_BY_ID.hosen10;
+  screen = 'fish'; modal = null; ambientLoc = -1; ensureAmbient();
+  resetFishing();
+  if (phase === 'bite') {
+    fishing.phase = 'bite'; fishing.bobber = { x: 580, y: WATER_Y };
+    fishing.timer = cfg.timer || 0; pointer.held = false;
+    return fishing;
+  }
+  var fish = L.makeFish(sp, function () { return 0.62; }, {});
+  fishing.phase = phase;
   fishing.result = { type:'fish', fish:fish };
   fishing.bobber = { x: 612, y: WATER_Y }; fishing.fightOriginX = 612;
   fishing.fight = L.createFight(S, fish, function () { return 0.3; });
   var f = fishing.fight;
-  f.tension = cfg.tension; f.progress = cfg.progress; f.struggling = !!cfg.struggling;
-  f.safeLo = 22; f.safeHi = 78; f.over = cfg.over || 0; f.loose = 0; f.time = 6; f.phase = 3;
+  f.tension = cfg.tension !== undefined ? cfg.tension : 55;
+  f.progress = cfg.progress !== undefined ? cfg.progress : 40;
+  f.struggling = !!cfg.struggling;
+  if (cfg.safeLo !== undefined) f.safeLo = cfg.safeLo; else if (shot) f.safeLo = 22;
+  if (cfg.safeHi !== undefined) f.safeHi = cfg.safeHi; else if (shot) f.safeHi = 78;
+  f.over = cfg.over || 0; f.loose = 0; f.time = cfg.time !== undefined ? cfg.time : 6;
+  f.phase = shot ? 3 : pickWavePhase(f.time, f.struggling);
   hookUntil = cfg.hook ? T + 0.4 : 0;
   pointer.held = !!cfg.held;
-  fishing.outro = cfg.outro ? { kind: cfg.outro, t: cfg.outroT, dur: cfg.outro === 'caught' ? 0.86 : 0.72,
-    applied: true, from: cfg.from, fromBobber: { x: cfg.from.x - 30, y: WATER_Y + 8 }, pending: null } : null;
-  FA = makeFightAnim(); A.preloadFight();
+  var from = cfg.from || { x: 500, y: WATER_Y + 60 };
+  fishing.outro = phase === 'outro' ? { kind: kind,
+    t: cfg.outroT !== undefined ? cfg.outroT : 0.25,
+    dur: kind === 'caught' ? 0.86 : 0.72, applied: true, from: from,
+    fromBobber: { x: from.x - 30, y: WATER_Y + 8 },
+    /* test sống: outro thắng phải ra popup + tư thế đứng sau popup, nhưng
+       không ghi cá/giỏ/EXP giả vào save như applyCatch thật */
+    pending: !shot && kind === 'caught'
+      ? { modal: { type:'catch', fish:fish, isNew:false, at:T }, ups: 0 } : null } : null;
+  FA = makeFightAnim();
   for (var i = 0; i < 36; i++) stepFightAnimator(FA, fightCtx(), 1 / 60);
+  return fishing;
+}
+/* Shot v4/v5 xác định: đặt gameplay thật rồi chạy animator tới trạng thái
+   ổn định; frame() đóng băng T=4.2 + không updateFishing nên không trôi. */
+function seedFightShot(cfg) {
+  T = 4.2; placeFight(cfg, true);
+  ambient.forEach(function (a, i) { a.x = 90 + i * 74; a.baseY = a.y = 700 + (i % 3) * 66; });
 }
 function seedDemo() {
   S = L.newState(Date.now()); L.ensureQuests(S, Date.now());
@@ -1833,6 +2122,19 @@ function seedDemo() {
     };
     seedFightShot(V4SHOTS[SHOT] || V4SHOTS.v4pull);
   }
+  else if (SHOT && SHOT.indexOf('v5') === 0) {
+    var V5SHOTS = {
+      v5loose:    { tension:2,  progress:8 },
+      v5good:     { tension:62, progress:46, held:true },
+      v5struggle: { tension:74, progress:38, held:true, struggling:true },
+      v5danger:   { tension:98, progress:56, held:true, struggling:true, over:0.2 },
+      v5near:     { tension:64, progress:92, held:true },
+      /* đúng ca máy thật của user: Suối Trong ban đêm, trời quang (env()),
+         cá suối đêm Cá Mắt Trăng */
+      v5night:    { loc:1, fishId:'suoi9', tension:58, progress:44, held:true }
+    };
+    seedFightShot(V5SHOTS[SHOT] || V5SHOTS.v5good);
+  }
   else if (SHOT === 'v4species' || SHOT === 'v4species-seen') {
     /* đúng ca máy thật: koi Ao Làng, Sử Thi, đêm, mô tả dài */
     T = 4.2; screen = 'collection'; ui.colLoc = 0;
@@ -1872,7 +2174,7 @@ function seedDemo() {
       fishing.bobber = { x: 560, y: 536 };
       fishing.fight = L.createFight(S, f3, function () { return 0.3; });
       fishing.fight.tension = 58; fishing.fight.progress = 46; fishing.fight.struggling = true;
-      fishing.fightOriginX = 612; pointer.held = true; FA = makeFightAnim(); A.preloadFight();
+      fishing.fightOriginX = 612; pointer.held = true; FA = makeFightAnim();
       for (var si = 0; si < 36; si++) stepFightAnimator(FA, fightCtx(), 1 / 60);
     } else if (SHOT === 'cast') { fishing.phase = 'power'; fishing.power = 0.82; }
     else if (SHOT === 'bite') { fishing.phase = 'bite'; fishing.bobber = { x: 580, y: 536 }; fishing.timer = -999; }
@@ -1897,13 +2199,29 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v4', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v5', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
   v4Requested: function () { return A.v4Requested(); },
   v4MetadataPlaceholder: function () { return A.v4MetadataPlaceholder; },
-  preloadFight: function () { A.preloadFight(); },
+  preloadFight: function () {
+    return typeof A.preloadFight === 'function' ? A.preloadFight() : null; },
+  fightAssetsState: fightAssets,
+  lastFightDraw: function () {
+    return typeof A.lastFightDraw === 'function' ? A.lastFightDraw() : null; },
+  fightDrawStats: function () {
+    return typeof A.fightDrawStats === 'function' ? A.fightDrawStats() : null; },
+  gaugeLayout: function () { return lastGaugeLayout; },
+  postFight: function () { return postFight; },
+  /* móc test sống (game offline): đặt fight/outro/bite thật ở địa điểm bất
+     kỳ để chạy nhiều vòng, rồi testResetFishing() dọn sạch về idle.
+     cfg: {loc, fishId, tension, progress, struggling, held, phase,
+     outroKind, outroT, from, safeLo, safeHi, over, hook, time} */
+  testFight: function (cfg) { return placeFight(cfg || {}, false); },
+  testResetFishing: function () {
+    resetFishing(); modal = null; pointer.held = false; screen = 'fish';
+    return fishing.phase; },
   fightAnim: function () { return fightAnimSnapshot(FA, fishing.fight); },
   /* móc test thuần: chạy đúng animator thật với gameplay giả lập, không cheat UI */
   fightAnimTest: { make: makeFightAnim, step: stepFightAnimator,
