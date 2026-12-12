@@ -1,0 +1,37 @@
+{
+  "background_color": "#0a3345",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "description": "Game câu cá chill 2D dọc: 6 địa điểm, 72 loài cá, bể cá nuôi thật, lưới bị động, nhiệm vụ ngày. Chơi ngay trên điện thoại, không cần mạng sau lần tải đầu.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "pwa/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "pwa/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "pwa/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "lang": "vi",
+  "name": "Câu Cá Chill",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "Câu Cá Chill",
+  "start_url": "./",
+  "theme_color": "#0a3345"
+}

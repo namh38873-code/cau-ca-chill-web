@@ -1103,14 +1103,20 @@ function drawTank(c, v) {
     circ(c, X + W * u - 14, Y + H + 14, 6, '#6e4328'); px(c, X + W * u - 16, Y + H + 10, 2, '#c08a52');
   });
   c.save(); rr(c, X, Y, W, H, 14); c.clip();
-  var tankImg = asset('tank');
+  /* Nền tranh đợt 11 không bao giờ mượn ảnh bể cũ lúc đang tải:
+     cachedLayer khóa theo bg.id, mượn một nhịp là cache nhầm nền cũ
+     vĩnh viễn. Ảnh chưa sẵn thì nhánh else tô màu đáy, khung sau ảnh
+     về là vẽ đúng tranh. Năm nền màu cũ vẫn dùng bg-tank + tint. */
+  var tankImg = v.bg.art ? v6img(v.bg.art) : asset('tank');
+  var tankNight = v.bg.id === 'dem' || !!v.bg.night;
   if (tankImg) {
     blitLayer(c, cachedLayer('tankbg|' + X + '|' + Y + '|' + W + '|' + H + '|' + v.bg.id,
       W, H, function (g) {
         g.translate(-X, -Y);
         drawSpriteAt(g, tankImg, X, Y, W, H);   /* 338x226 -> 676x452 đúng x2 */
-        var tint = { xanh:null, sen:'rgba(20,150,125,.14)', hoang:'rgba(245,130,70,.24)',
-                     dem:'rgba(12,25,80,.42)', hong:'rgba(240,110,190,.22)' }[v.bg.id];
+        var tint = v.bg.art ? null
+          : { xanh:null, sen:'rgba(20,150,125,.14)', hoang:'rgba(245,130,70,.24)',
+              dem:'rgba(12,25,80,.42)', hong:'rgba(240,110,190,.22)' }[v.bg.id];
         if (tint) bands(g, X, Y, W, H, [tint, tint, tint]);
       }), X, Y);
     /* tia đèn bể + caustic nền cát: dither ô 2px, vẽ trước decor/cá */
@@ -1118,7 +1124,7 @@ function drawTank(c, v) {
       var trx = X + W * (0.20 + i * 0.20) + Math.sin(t * 0.4 + i * 1.9) * 8, tj;
       for (tj = 0; tj < 7; tj++)
         dither(c, trx - tj * 10, Y + 14 + tj * (H - 60) / 7, 30 - tj * 2, (H - 60) / 7 + 2,
-               v.bg.id === 'dem' ? 'rgba(190,215,255,.20)' : 'rgba(255,244,196,.20)', 1);
+               tankNight ? 'rgba(190,215,255,.20)' : 'rgba(255,244,196,.20)', 1);
     }
     c.fillStyle = 'rgba(255,240,190,.40)';
     for (i = 0; i < 22; i++) {
@@ -1126,7 +1132,7 @@ function drawTank(c, v) {
       c.fillRect(snap(tcx), snap(Y + H - 14 - hash(i * 7) * 44), snap(10 + hash(i * 3) * 24), 2);
     }
     dither(c, X, Y + H - 18, W, 18, 'rgba(5,26,40,.35)', 1);
-    if (v.bg.id === 'dem') for (i = 0; i < 30; i++) {
+    if (tankNight) for (i = 0; i < 30; i++) {
       c.save(); c.globalAlpha = alphaStep(0.35 + Math.abs(Math.sin(t * 2 + i)) * 0.65);
       px(c, X + hash(i * 13) * W, Y + hash(i * 7) * H * 0.55, i % 3 ? 2 : 4, '#dcecff'); c.restore();
     }

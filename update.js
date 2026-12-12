@@ -13,7 +13,9 @@ var VERSION = 'v8';
 var MIN_CHECK_GAP_MS = 60000;    /* quay lại tab: tối đa 1 lần/phút */
 var PENDING_POLL_MS = 5000;      /* hoãn vì đang câu: chỉ nhìn trạng thái máy, không fetch */
 var state = { version: VERSION, serverVersion: null, lastCheckAt: null,
-              lastAction: 'init', pendingVersion: null, checks: 0, lastError: null };
+              lastAction: 'init', pendingVersion: null, checks: 0, lastError: null,
+              pwa: 'off' };
+var swRegistration = null;
 var inflight = null, pendingTimer = null, pendingReplace = null, memoryGuard = {};
 
 function isShot() {
@@ -124,11 +126,41 @@ function check(opts) {
 window.__ccUpdate = { version: VERSION, check: check, state: state,
   getState: function () { return { version: state.version, serverVersion: state.serverVersion,
     lastCheckAt: state.lastCheckAt, lastAction: state.lastAction,
-    pendingVersion: state.pendingVersion, checks: state.checks, lastError: state.lastError }; } };
+    pendingVersion: state.pendingVersion, checks: state.checks, lastError: state.lastError,
+    pwa: state.pwa }; } };
+
+/* PWA (sw.js): cài được lên màn hình chính + chơi offline sau lần tải
+   đầu. Chỉ đăng ký sau khi trang tải xong để không tranh mạng với
+   hình màn đầu; ?shot= kiểm thử thì không đăng ký. updateViaCache
+   'none' để trình duyệt luôn hỏi sw.js mới từ máy chủ, không kẹt
+   service worker cũ trong HTTP cache. Hỏng ở đây không được chặn
+   game: mọi lỗi chỉ ghi vào state rồi chơi tiếp như trang web thường. */
+function registerPWA() {
+  try {
+    if (isShot() || !('serviceWorker' in navigator)) return;
+    if (window.location.protocol !== 'https:' &&
+        !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return;
+    state.pwa = 'registering';
+    navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+      .then(function (reg) {
+        swRegistration = reg;
+        state.pwa = reg.active ? 'active' : 'installing';
+        navigator.serviceWorker.ready.then(function () { state.pwa = 'active'; });
+        return reg.update();
+      })
+      .catch(function (e) {
+        if (state.pwa !== 'active') state.pwa = 'error';
+        state.lastError = 'pwa: ' + String(e && e.message || e);
+      });
+  } catch (e) { state.pwa = 'error'; }
+}
+if (document.readyState === 'complete') setTimeout(registerPWA, 1000);
+else window.addEventListener('load', function () { setTimeout(registerPWA, 1000); });
 
 check();                              /* lúc mở */
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
+  if (swRegistration) swRegistration.update().catch(function () { /* offline */ });
   if (state.lastCheckAt && Date.now() - state.lastCheckAt < MIN_CHECK_GAP_MS) return;
   check();                            /* tab cũ mở lâu quay lại là nhận bản mới */
 });
