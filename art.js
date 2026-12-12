@@ -1233,18 +1233,46 @@ function drawTank(c, v) {
   c.fillStyle = 'rgba(255,255,255,.55)';              /* mặt nước bể: vạch pixel */
   for (i = 0; i < W / 16; i++)
     c.fillRect(snap(X + i * 16), snap(Y + 10 + Math.sin(i * 0.8 + t * 3) * 4), 12, 4);
-  var positions = [];
-  (v.fish || []).forEach(function (f, idx) {
-    var size = Math.max(70, Math.min(182, 54 + f.sizeCm * 1.2 + (f.growth || 0) * 36));
+  var positions = [], tankFish = v.fish || [];
+  /* Bể đông: cá nhỏ lại theo số con rồi tách nhau bằng vài vòng đẩy
+     elip xác định. Vẫn là hàm thuần của t (không trạng thái, không giật
+     khi mở lại), vị trí trả về cho vùng chạm là vị trí sau khi tách. */
+  var crowd = tankFish.length > 10
+    ? Math.max(0.68, Math.sqrt(10 / tankFish.length)) : 1;
+  var swim = tankFish.map(function (f, idx) {
+    var size = Math.max(54, Math.max(70, Math.min(182,
+      54 + f.sizeCm * 1.2 + (f.growth || 0) * 36)) * crowd);
     var speed = 0.028 + hash(idx * 7 + 1) * 0.03;
     var prog2 = (t * speed + hash(idx * 13 + 2)) % 1;
     var dir = prog2 < 0.5 ? 1 : -1;
     var u = prog2 < 0.5 ? prog2 * 2 : (1 - prog2) * 2;
     u = u * u * (3 - 2 * u);
     var margin = size * 0.58 + 14;
-    var fx = X + margin + u * Math.max(40, W - margin * 2);
-    var fy = Y + H * (0.18 + hash(idx * 17 + 3) * 0.56) + Math.sin(t * (0.9 + hash(idx) * 0.8) + idx * 2.4) * 24;
-    fy = clamp(fy, Y + 92, Y + H - 92);
+    return { f:f, idx:idx, size:size, dir:dir, margin:margin,
+      x:X + margin + u * Math.max(40, W - margin * 2),
+      y:clamp(Y + H * (0.18 + hash(idx * 17 + 3) * 0.56) +
+        Math.sin(t * (0.9 + hash(idx) * 0.8) + idx * 2.4) * 24,
+        Y + 92, Y + H - 92) };
+  });
+  for (var pass = 0; pass < 4; pass++) {
+    for (i = 0; i < swim.length; i++) for (var j = i + 1; j < swim.length; j++) {
+      var a = swim[i], b = swim[j];
+      var rx = (a.size + b.size) * 0.43, ry = (a.size + b.size) * 0.23 + 18;
+      var dx = b.x - a.x, dy = b.y - a.y;
+      if (!dx && !dy) dy = (j % 2 ? 1 : -1) * 4;
+      var q = Math.sqrt(dx * dx / (rx * rx) + dy * dy / (ry * ry));
+      if (q >= 1 || !q) continue;
+      var push = (1 - q) * 0.42 / q;
+      a.x -= dx * push; b.x += dx * push;
+      a.y -= dy * push * 1.35; b.y += dy * push * 1.35;
+    }
+    swim.forEach(function (a) {
+      a.x = clamp(a.x, X + a.margin, X + W - a.margin);
+      a.y = clamp(a.y, Y + 82, Y + H - 82);
+    });
+  }
+  swim.forEach(function (a) {
+    var f = a.f, idx = a.idx, size = a.size, dir = a.dir, fx = a.x, fy = a.y;
     drawFish(c, f.sp, f.variant, fx, fy, size, dir, t, { phase: idx * 1.9, frameMs: 185 });
     if (f.name && window.CCPixelFont && window.CCPixelFont.draw && window.CCPixelFont.measure) {
       /* tên cá CHỈ bằng pixel font; font chưa nạp thì bỏ chữ, không chữ mịn dự phòng */

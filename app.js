@@ -2118,7 +2118,7 @@ function drawBasket() {
   var now = Date.now();
   var common = commonBasketEntries(now);
   panel(20, HUD_H + 104, W - 40, 146, 22);
-  txt(S.basket.length + '/' + cap + ' con', 42, HUD_H + 134, 27, INK, 'left', 900);
+  fitTxt(S.basket.length + '/' + cap + ' con', 42, HUD_H + 134, 27, INK, 'left', 126, 900);
   bar(42, HUD_H + 154, 124, 14, S.basket.length / cap, S.basket.length >= cap ? '#e83a3a' : TEAL);
   var commonBtn = btn(176, HUD_H + 116, 292, 58,
     common.length ? 'Bán thường · ' + common.length + ' con' : 'Chưa có cá thường',
@@ -2162,10 +2162,11 @@ function drawBasket() {
       A.drawImg(c, 'v8/icons/order-scroll', 612, y + 32, 36, 36);
       txt('ĐƠN', 652, y + 33, 19, '#ffffff', 'center', 900);
     }
-    var hasTag = !!marketTagText(e.market), priceY = y + (hasTag ? 116 : 131);
+    var priceY = y + 131;
     A.icon(c, 'coin', 268, priceY, 38);
     fitTxt(marketCoinText(e.price), 290, priceY, 22, '#8a5f08', 'left', 106, 900);
-    if (hasTag) drawMarketTag(e.market, 252, y + 143);
+    /* Nhãn chợ là biển trên tranh, không chen vào hàng giá/nút nữa. */
+    if (marketTagText(e.market)) drawMarketTag(e.market, 42, y + 132);
     btn(400, y + 104, 92, 54, 'Bán', function () {
       var j = S.basket.indexOf(f); if (j < 0) return;
       var p = L.sellBasketAt(S, j, Date.now());
@@ -2363,12 +2364,11 @@ function drawTankFish() {
       fitTxt((f.trait ? L.FISH_TRAITS[f.trait].name : 'Cá con') + (f.gen ? ' · đời ' + f.gen : ''),
         304, y + 140, 21, '#7a4a9e', 'left', 380, 800);
     }
-    var info = L.marketPriceInfo(S, f, now), hasTag = !!marketTagText(info);
-    var priceY = y + (hasTag ? 182 : 192);
+    var info = L.marketPriceInfo(S, f, now), priceY = y + 192;
     A.icon(c, 'coin', 268, priceY, 38);
     fitTxt(marketCoinText(info ? info.price : L.baseSellPrice(S, f)),
       290, priceY, 22, '#8a5f08', 'left', 142, 900);
-    if (hasTag) drawMarketTag(info, 252, y + 212);
+    if (marketTagText(info)) drawMarketTag(info, 42, y + 198);
     btn(440, y + 162, 126, 58, 'Đặt tên', function () {
       var n = L.renameFish(S, idx, Math.random); SND.play('tap');
       toast('Từ nay bé tên là "' + n + '"'); save();
@@ -6491,7 +6491,8 @@ function drawModal() {
    cấp >6) không bao giờ thấy biển; người mới câu mãi không giao đơn
    thì biển tự lặng ở cùng ngưỡng đó, không dai dẳng.
    ================================================================ */
-var GUIDE_KEY = 'cau-ca-chill-guide-v1', guideFlags = {}, guideTop = null;
+var GUIDE_KEY = 'cau-ca-chill-guide-v1', guideFlags = {}, guideTop = null,
+    guideClock = { key:'', at:0 };
 try { guideFlags = JSON.parse(localStorage.getItem(GUIDE_KEY) || '{}') || {}; } catch (e) { guideFlags = {}; }
 function guideFlag(k) {
   if (guideFlags[k]) return;
@@ -6582,9 +6583,15 @@ function guideStep() {
 }
 function drawGuide() {
   var g = guideStep();
-  if (!g) return;
+  if (!g) { guideClock.key = ''; return; }
+  /* Ngoài bờ nước, biển đầy đủ chỉ ở lâu để đọc rồi tự thu thành thẻ
+     nhỏ bên trái pager; khoanh sáng vẫn chỉ đúng nút, chạm thẻ là mở
+     lại. Đổi màn/bước/chữ thì đồng hồ bắt đầu lại. Không lưu save. */
+  var guideKey = [screen, g.n, g.id, g.text].join('|');
+  if (guideClock.key !== guideKey) { guideClock.key = guideKey; guideClock.at = T; }
+  var compact = screen !== 'fish' && T - guideClock.at > 4.5;
   var x = 20, w = W - 40, h = 100, y = screen === 'fish' ? 784 : 1032;
-  guideTop = y - 12;
+  guideTop = compact ? NAV_Y - 16 : y - 12;
   /* khoanh sáng đúng nút cần chạm, nhấp nháy theo nấc pixel */
   if (g.target) {
     var t = g.target, on = Math.floor(T * 2.5) % 2;
@@ -6594,13 +6601,20 @@ function drawGuide() {
     /* mũi tên ô vuông từ biển về phía nút */
     var cx = snap2(L.clamp(t.x + t.w / 2, 70, W - 70));
     var down = t.y > y + h, up = t.y + t.h < y;
-    if (down || up) {
+    if (!compact && (down || up)) {
       var ay = down ? y + h + 4 : y - 4, d = down ? 1 : -1;
       c.fillStyle = on ? '#ffe79a' : '#f2b52e';
       R(cx - 14, down ? ay : ay - 6, 28, 6);
       R(cx - 8, down ? ay + 6 * d : ay - 12, 16, 6);
       R(cx - 3, down ? ay + 12 : ay - 18, 6, 6);
     }
+  }
+  if (compact) {
+    var chip = btn(10, NAV_Y - 58, 126, 50, 'Bước ' + g.n + '/5', function () {
+      guideClock.at = T; SND.play('tap');
+    }, { color:'#fff6df', textColor:TEAL_D, size:18, icon:g.icon, iconSize:34 });
+    chip.label = 'Mở hướng dẫn bước ' + g.n;
+    return;
   }
   /* biển gỗ: hai cọc + mặt giấy, đứng yên hẳn (không trồi/rung) */
   c.fillStyle = '#6e5233'; R(x + 60, y + h, 12, 14); R(x + w - 72, y + h, 12, 14);
