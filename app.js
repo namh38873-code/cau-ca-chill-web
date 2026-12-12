@@ -138,8 +138,20 @@ SND.setSettings(S.settings);
    đây (art.js cũng tự preload; startPower() còn chặn quăng tới khi đủ frame
    nên nhân vật không bao giờ tụt về sprite ngồi giữa lúc kéo cá). */
 if (typeof A.preloadFight === 'function') A.preloadFight();
-window.addEventListener('pagehide', function () { S.lastTick = Date.now(); save(true); });
-document.addEventListener('visibilitychange', function () { if (document.hidden) save(true); });
+/* Đợt 18 QA: đóng/ẩn game phải CHẠY tick chứ không chỉ dời lastTick.
+   Khung hình bị dừng khi ẩn và dt bị kẹp 0,05s nên nhịp tick 20 giây
+   chưa kịp chạy nếu mở lại rồi đóng nhanh — bản cũ dời lastTick là
+   nuốt mất xu bể/lưới của cả khoảng ẩn. Hiện lại thì ensure+tick ngay
+   để qua ngày cũng đúng luôn, không chờ nhịp 20 giây. */
+window.addEventListener('pagehide', function () {
+  if (!SHOT) L.tick(S, Date.now());
+  save(true);
+});
+document.addEventListener('visibilitychange', function () {
+  if (SHOT) return;
+  if (document.hidden) { L.tick(S, Date.now()); save(true); }
+  else { ensureAll(Date.now()); L.tick(S, Date.now()); }
+});
 
 var screen = 'fish', modal = null, toasts = [], particles = [];
 var ui = { basketPage:0, basketSort:'moi', tankTab:'be', tankFishPage:0, decorPage:0,

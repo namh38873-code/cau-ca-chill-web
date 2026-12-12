@@ -2360,6 +2360,7 @@ function maxGenOf(s) {
 function enrichEntry(e) {
   if (!e) return null;
   var sp = SPECIES_BY_ID[e.sp];
+  if (!sp) return null;   /* đợt 18: kỷ lục loài lạ trong save hỏng */
   return Object.assign({}, e, { species: sp, location: LOCATIONS[sp.loc] });
 }
 function recordBook(s) {
@@ -3970,6 +3971,29 @@ function deserialize(text, now) {
   Object.keys(base.nets).forEach(function (k) {
     if (!base.nets[k] || typeof base.nets[k] !== 'object') { delete base.nets[k]; return; }
     if (!Array.isArray(base.nets[k].fish)) base.nets[k].fish = [];
+  });
+  /* Đợt 18 QA: phần tử hỏng BÊN TRONG danh sách đúng kiểu vẫn sập được
+     (cá bể null, sổ loài null, id nhiệm vụ lạ, cá thiếu giá ra NaN).
+     Chỉ bỏ đúng phần tử không dùng được; cá thiếu giá giữ lại với giá 0
+     thay vì làm xu thành NaN. Save hợp lệ không đổi một trường nào. */
+  function cleanFish(list) {
+    return list.filter(function (f) {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) return false;
+      if (!isFinite(+f.price)) f.price = 0;
+      return true;
+    });
+  }
+  base.basket = cleanFish(base.basket);
+  base.tank.fish = cleanFish(base.tank.fish);
+  Object.keys(base.nets).forEach(function (k) {
+    base.nets[k].fish = cleanFish(base.nets[k].fish);
+  });
+  Object.keys(base.collection).forEach(function (k) {
+    if (!base.collection[k] || typeof base.collection[k] !== 'object' ||
+        Array.isArray(base.collection[k])) delete base.collection[k];
+  });
+  base.quests.ids = base.quests.ids.filter(function (id) {
+    return QUEST_POOL.some(function (q) { return q.id === id; });
   });
   /* Chuyển save v7 -> v8: không đụng xu/cá/sổ/đồ cũ, chỉ bù khối v8 rỗng
      và ghi biến thể theo loài cho những con cá Vàng/Cầu Vồng người chơi
