@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v6 — giao diện Canvas dọc 720x1280, chạm một tay.
+/* Câu Cá Chill v7 — giao diện Canvas dọc 720x1280, chạm một tay. Nhân vật/mèo chill: mỗi trạng thái một pose yên.
    Logic nằm ở logic.js, hình vẽ ở art.js, âm thanh ở audio.js. */
 (function () {
 var W = 720, H = 1280, NAV_Y = 1152, HUD_H = 104;
@@ -285,7 +285,7 @@ function drawHUD() {
   var tw = c.measureText('Câu Cá Chill').width;
   c.fillStyle = '#e86a4a'; A.rr(c, 116 + tw, 18, 48, 32, 10); c.fill();
   c.strokeStyle = 'rgba(90,45,20,.8)'; c.lineWidth = 2; A.rr(c, 117 + tw, 19, 46, 30, 9); c.stroke();
-  txt('v6', 140 + tw, 35, 22, '#ffffff', 'center', 900);
+  txt('v7', 140 + tw, 35, 22, '#ffffff', 'center', 900);
   A.icon(c, 'star-exp', 116, 72, 34);
   bar(138, 62, 208, 17, S.exp / L.expNeed(S.level), '#4fe0c2', 'rgba(10,30,40,.65)');
   txt(S.exp + '/' + L.expNeed(S.level) + ' EXP', 138, 93, 17, 'rgba(230,248,242,.85)', 'left', 700);
@@ -354,12 +354,21 @@ function ensureAmbient() {
    thời lượng tối thiểu + hysteresis + lò xo offset nên vẫn mượt.
    ================================================================ */
 var WATER_Y = HUD_H + 824 * 0.52;
-var FIGHT_MIN = { hook:0.38, pullLight:0.30, pullHard:0.30, yanked:0.34,
-                  balance:0.30, danger:0.30, win:0, snapped:0, escaped:0 };
+/* V7 chill: giữ mỗi tư thế ít nhất 0,9s (hook 0,5s đúng nhịp giật cần);
+   chuyện gấp (danger/cá giãy) được chen sau 0,45s để vẫn kịp mà tín hiệu
+   dao động ngắn không làm nhấp nháy; outro luôn ngay. QA v7 đo fight thật
+   thấy min-hold 0,9s làm pose trễ tay tới 0,65s (đã giữ KÉO mà vẫn balance)
+   nên riêng lệch tay thật (giữ<->balance / nhả<->đang kéo) được đổi sớm
+   khi ý định đã ổn định 0,18s và tư thế cũ đã đứng 0,3s — chạm chớp
+   từng frame không ổn định nên vẫn không nhấp nháy. */
+var FIGHT_MIN = { hook:0.5, pullLight:0.9, pullHard:0.9, yanked:0.9,
+                  balance:0.9, danger:0.9, win:0, snapped:0, escaped:0 };
+var FIGHT_URGENT_MIN = 0.45;
 function makeFightAnim() {
   return { state:'balance', pose:'balance', cat:'watch', stateT:9, cycle:0, dirT:9,
            offsetX:0, offsetY:0, vx:0, rot:0, squash:1, surge:0, cranking:false,
-           fish:null, bobber:null, shake:{ x:0, y:0 }, slack:0, amp:1, transitions:0 };
+           fish:null, bobber:null, shake:{ x:0, y:0 }, slack:0, amp:1, transitions:0,
+           want:null, wantT:0 };
 }
 var FA = makeFightAnim();
 function fightAmp(f, sp) {
@@ -371,15 +380,15 @@ function fightAmp(f, sp) {
    cycle là nhịp "kéo -> quay máy thu dây" khi đang giữ trong vùng an toàn. */
 function desiredFightState(f, held, cur, hookLeft, cycle) {
   if (hookLeft > 0) return 'hook';
-  var dangerAt = cur === 'danger' ? 81 : 88;
+  /* v7 hysteresis rộng: danger vào 88 / ra dưới 76, kéo mạnh vào 68 / ra dưới 50 */
+  var dangerAt = cur === 'danger' ? 76 : 88;
   if (f.over > 0 || f.tension >= dangerAt || f.tension >= f.safeHi + 16) return 'danger';
-  if (f.struggling) return 'yanked';                 /* cá giãy: bị kéo về phía cá */
+  if (f.struggling) return 'yanked';                 /* cá giãy: chúi một lần rồi giữ yên */
   if (!held) return 'balance';                       /* nhả: giữ thăng bằng, dây chùng */
-  /* giữ + an toàn + không giãy: kéo ~0,82s rồi hạ cần quay máy ~0,4s */
-  if (f.tension >= f.safeLo && f.tension <= f.safeHi - 6 && cycle >= 0.82 && cycle < 1.22)
-    return 'balance';
+  /* v7: BỎ tự chuyển quay máy 0,82/0,40s — giữ là kéo yên một tư thế,
+     chỉ đổi khi lực/trạng thái đổi thật (cycle giữ trong snapshot = 0) */
   var score = f.tension + (f.strength - 0.8) * 16;
-  return score >= (cur === 'pullHard' ? 55 : 63) ? 'pullHard' : 'pullLight';
+  return score >= (cur === 'pullHard' ? 50 : 68) ? 'pullHard' : 'pullLight';
 }
 /* Vị trí cá duy nhất: xa -> gần cầu theo progress, bị surge khi giãy/nhả. */
 function fightFishTarget(f, state, held, t, originX, surge, amp) {
@@ -417,47 +426,41 @@ function stepFightAnimator(a, ctx, dt) {
   var f = ctx.fight, t = ctx.t, o = ctx.outro || null;
   a.amp = fightAmp(f, ctx.sp); a.stateT += dt; a.dirT += dt;
   var held = !!ctx.held && !o;
-  if (held && !f.struggling) { a.cycle += dt; if (a.cycle >= 1.22) a.cycle = 0; }
-  else a.cycle = 0;
+  a.cycle = 0;                                       /* v7: không còn nhịp quay máy tự động */
   var desired = o ? (o.kind === 'caught' ? 'win' : o.kind)
     : desiredFightState(f, held, a.state, (ctx.hookUntil || 0) - t, a.cycle);
-  var urgent = !!o || desired === 'hook' || desired === 'danger' || desired === 'yanked';
-  if (desired !== a.state && (urgent || a.stateT >= (FIGHT_MIN[a.state] || 0.3))) {
+  var urgent = desired === 'hook' || desired === 'danger' || desired === 'yanked';
+  if (desired !== a.want) { a.want = desired; a.wantT = 0; } else a.wantT += dt;
+  /* chỉ lệch tay thật mới đi sớm; giãy/danger/threshold vẫn min-hold cũ */
+  var handLag = !o && a.wantT >= 0.18 && a.stateT >= 0.3 &&
+    ((held && a.state === 'balance' && (desired === 'pullLight' || desired === 'pullHard')) ||
+     (!held && desired === 'balance' && (a.state === 'pullLight' || a.state === 'pullHard')));
+  if (desired !== a.state && (!!o || handLag || a.stateT >= (FIGHT_MIN[a.state] || 0.9) ||
+      (urgent && a.stateT >= FIGHT_URGENT_MIN))) {
     a.state = desired; a.stateT = 0; a.transitions++;
-    /* xung lò xo lúc đổi tư thế: bị giật về phía cá / bật lại về sau */
-    a.vx += ({ hook:-150, pullLight:-55, pullHard:-115, yanked:300 * a.amp,
-               balance:35, danger:-70, win:-90, snapped:-340, escaped:60 })[desired] || 0;
+    /* v7: không xung lò xo — offset trượt êm một lần tới đích nhỏ ở dưới */
   }
   /* pose vẽ sprite: outro có nhịp riêng (kéo vọt -> thắng; đứt: gồng -> bật sau) */
   var ou = o ? L.clamp(o.t / o.dur, 0, 1) : 0;
   a.pose = a.state === 'win' ? (ou < 0.30 ? 'pullHard' : 'win')
     : a.state === 'snapped' ? (ou < 0.16 ? 'danger' : 'snapped')
     : a.state === 'escaped' ? 'escaped' : a.state;
-  a.cranking = a.state === 'balance' && held;
+  a.cranking = false;
+  /* v7 mèo: giật mình chỉ thoáng 0,35s lúc giật cần/đứt dây, còn lại
+     ngồi rình yên một pose; thắng ngồi nhắm mắt, không nhảy múa */
   a.cat = a.state === 'win' ? 'happy'
-    : (a.state === 'hook' || a.state === 'yanked' || a.state === 'danger' ||
-       a.state === 'snapped') ? 'startled' : 'watch';
+    : (a.state === 'hook' || a.state === 'snapped') && a.stateT < 0.35 ? 'startled' : 'watch';
   a.slack = o ? (o.kind === 'caught' ? 0 : 1)
     : L.clamp((Math.max(f.safeLo, 12) - f.tension) / Math.max(10, f.safeLo), 0, 1);
   /* dịch/ngả người theo lực, lò xo có giảm chấn quanh hai chân */
   var pull = L.clamp(f.tension / 100, 0, 1.1);
-  var tx = ({ hook:-14, pullLight:-7 - pull * 7, pullHard:-16 - pull * 12 * a.amp,
-              yanked:(20 + pull * 16) * a.amp, balance:-2, danger:-22 * a.amp,
-              win:2 })[a.pose] || 0;
-  if (a.state === 'snapped') tx = -26;
-  a.vx += ((tx - a.offsetX) * 115 - a.vx * 14.5) * dt;
-  a.offsetX = L.clamp(a.offsetX + a.vx * dt, -46, 58);
-  var ty = a.pose === 'pullHard' || a.pose === 'danger' ? 6 : a.pose === 'yanked' ? 4
-    : a.pose === 'win' ? -Math.abs(Math.sin(t * 9)) * 7 : 0;
-  var trot = ({ hook:-0.045, pullLight:-0.022, pullHard:-0.045, yanked:0.058 * a.amp,
-                balance:0.006, danger:-0.055, win:-0.012 })[a.pose] || 0;
-  var tsq = a.pose === 'pullHard' || a.pose === 'danger' ? 0.982
-    : a.pose === 'yanked' ? 0.99 : a.pose === 'win' ? 1.012 : 1;
-  var k = 1 - Math.exp(-dt * 9);
-  a.offsetY += (ty - a.offsetY) * k; a.rot += (trot - a.rot) * k; a.squash += (tsq - a.squash) * k;
-  var shaking = !o && (f.struggling || a.state === 'danger');
-  a.shake = shaking ? { x: Math.sin(t * 47) * 1.9 * a.amp, y: Math.cos(t * 39) * 1.3 * a.amp }
-                    : { x: 0, y: 0 };
+  /* v7: đích dịch NHỎ cố định theo tư thế (chân vẫn bám cầu), trượt êm
+     một lần rồi đứng yên; không nhún Y, không xoay/nén, không rung cảnh */
+  var tx = ({ hook:-6, pullLight:-4, pullHard:-9, yanked:11, balance:0,
+              danger:-10, win:0, snapped:-8, escaped:0 })[a.pose] || 0;
+  a.offsetX += (tx - a.offsetX) * (1 - Math.exp(-dt * 5));
+  a.vx = 0; a.offsetY = 0; a.rot = 0; a.squash = 1;
+  a.shake = { x: 0, y: 0 };
   /* cá: surge ra xa khi giãy, giành khoảng cách khi nhả */
   var surgeTo = f.struggling ? 38 * a.amp : held ? -8 : 16;
   a.surge += (surgeTo - a.surge) * (1 - Math.exp(-dt * 3.4));
@@ -533,10 +536,8 @@ function postFightAnim() {
   var pf = postFight, age = Math.max(0, T - pf.t0), k = 1 - Math.exp(-age * 6);
   function mix(a, b) { return a + (b - a) * k; }   /* tiếp nối lò xo của outro, không giật hình */
   return { state: pf.state, pose: pf.pose, cat: pf.cat, cranking: false, stateT: age + 0.4,
-    offsetX: mix(pf.from.offsetX, pf.pose === 'win' ? 2 : pf.state === 'snapped' ? -10 : -2),
-    offsetY: pf.pose === 'win' ? -Math.abs(Math.sin(T * 7)) * 6 : mix(pf.from.offsetY, 0),
-    rot: mix(pf.from.rot, pf.pose === 'win' ? -0.012 : 0.006),
-    squash: mix(pf.from.squash, pf.pose === 'win' ? 1.012 : 1),
+    offsetX: mix(pf.from.offsetX, pf.state === 'snapped' ? -8 : 0),
+    offsetY: 0, rot: 0, squash: 1,   /* v7: đứng yên sau popup, không nhún thắng */
     shake: { x: 0, y: 0 }, slack: pf.pose === 'win' ? 0 : 1, amp: 1, surge: 0,
     cycle: 0, transitions: 0, fishPos: null, bobber: null,
     tension: null, progress: null, struggling: null, postFight: true };
@@ -545,6 +546,14 @@ function fightAssets() {
   return typeof A.fightAssetsState === 'function' ? A.fightAssetsState() : null;
 }
 
+/* V7 mèo ngoài giằng co: chờ thường ngồi yên (nibble chớp ngắn giữa chừng
+   không đổi tư thế), 1,1s cuối trước cắn mới rình; cắn thì giật mình
+   0,35s rồi rình. Thuần + expose __game.sceneCatState cho test/đo. */
+function sceneCatState(phase, timer, biteAt, nibble) {
+  if (phase === 'bite') return timer < 0.35 ? 'startled' : 'watch';
+  if (phase === 'waiting' && biteAt && timer > biteAt - 1.1 && timer < biteAt) return 'watch';
+  return null;
+}
 function sceneView() {
   var e = env(), loc = L.LOCATIONS[S.loc], ph = fishing.phase;
   var inFight = (ph === 'fight' || ph === 'outro') && fishing.fight;
@@ -568,8 +577,7 @@ function sceneView() {
   var v = { x:0, y:HUD_H, w:W, h:824, loc:loc, env:e, t:T, corner:S.corner,
     rodColor: L.rodOf(S).color, pose: pose, phase: ph, anim: snap,
     catState: snap ? snap.cat
-      : ph === 'bite' ? (fishing.timer < 0.55 ? 'startled' : 'watch')
-      : ph === 'waiting' && fishing.nibble ? 'watch' : null,
+      : sceneCatState(ph, fishing.timer, fishing.biteAt, fishing.nibble),
     castU: ph === 'casting' ? Math.min(1, fishing.timer) : 0, phaseT: Math.max(0, fishing.timer || 0),
     bend: bend, ambient: ambient, catHappy: T < catHappyUntil, bobber: null,
     fightFish: null };
@@ -585,8 +593,8 @@ function sceneView() {
     v.bobber = { x: snap.bobber.x, y: snap.bobber.y, ripple: snap.bobber.ripple,
                  bite: ph === 'fight' };
   } else if (fishing.bobber) {
-    var dip = ph === 'bite' ? 16 + Math.sin(T * 22) * 7
-      : fishing.nibble > 0 ? Math.sin(T * 18) * 6 + 5 : Math.sin(T * 2.6 + fishing.bobber.x * 0.04) * 4;
+    var dip = ph === 'bite' ? 18
+      : fishing.nibble > 0 ? Math.sin(T * 6) * 3 + 5 : Math.sin(T * 2.6 + fishing.bobber.x * 0.04) * 4;
     v.bobber = { x: fishing.bobber.x,
       y: ph === 'casting' ? fishing.bobber.y : WATER_Y + 4 + dip,
       ripple: ph !== 'casting', bite: ph === 'bite' };
@@ -603,7 +611,7 @@ function drawFishScreen() {
   if (v._catPos) buttons.push({ x:v._catPos.x - 62, y:v._catPos.y - 80, w:130, h:170, label:'Vuốt mèo', o:{},
     cb: function () {
       var gained = L.petCat(S, Date.now());
-      catHappyUntil = T + 2.2; hearts(v._catPos.x, v._catPos.y - 60); SND.play('meow');
+      catHappyUntil = T + 1.6; hearts(v._catPos.x, v._catPos.y - 60); SND.play('meow');
       toast(gained ? 'Mochi thích lắm! Thân thiết ' + S.cat.bond + '/100'
                    : 'Mochi kêu meo meo (thân thiết ' + S.cat.bond + '/100)');
       save();
@@ -640,10 +648,10 @@ function drawFishScreen() {
     c.restore();
   }
   if (fishing.phase === 'bite') {
-    var bx = fishing.bobber.x, by = HUD_H + 824 * 0.52 - 86 + Math.sin(T * 16) * 8;
+    var bx = fishing.bobber.x, by = HUD_H + 824 * 0.52 - 86;   /* v7: chấm than đứng yên */
     A.pxEllipse(c, bx, by, 66, 66, 'rgba(255,90,70,.24)');
     A.pxEllipse(c, bx, by, 44, 44, 'rgba(255,110,80,.30)');
-    A.icon(c, 'bite-exclaim', bx, by, 96 + Math.sin(T * 16) * 8, { shadow: true });
+    A.icon(c, 'bite-exclaim', bx, by, 96, { shadow: true });
   }
   drawFishControls(e);
 }
@@ -694,8 +702,7 @@ function drawFightGauge(f, y) {
   var mx = scaleX + scaleW * ten / 100;
   var tx = 78, tw = 564, ty = y + 105, fishR = 39;
   var fishX = tx + fishR + (tw - fishR * 2) * prog / 100;
-  var shakeX = state === 'danger' ? Math.sin(T * 46) * 2.4 : 0;
-  var shakeY = state === 'danger' ? Math.cos(T * 39) * 1.3 : 0;
+  var shakeX = 0, shakeY = 0;   /* v7: thanh sắp đứt báo bằng màu/chữ, không rung */
   /* tọa độ GỐC (rung sắp đứt dịch cả bảng+rãnh+kim cùng nhau nên kim vẫn
      trong rãnh); test chứng minh markerX±markerR nằm trong x..x+w */
   lastGaugeLayout = { x: gx, y: gy, w: gw, h: gh, scaleX: scaleX, scaleW: scaleW,
@@ -993,7 +1000,7 @@ function catchSound(res) {
 function finishCatch(res) {           /* kho báu/rác: không có giằng co, hiện ngay */
   var a = applyCatch(res);
   resetFishing(); modal = a.modal; modal.at = T; catchSound(res);
-  charHappyUntil = T + 6; catHappyUntil = T + 3;
+  charHappyUntil = T + 2.5; catHappyUntil = T + 1.8;   /* v7: vui ngắn, yên */
   if (a.ups) levelUpToast();
   save(true);
 }
@@ -1024,13 +1031,13 @@ function finishOutro() {
   if (!o) return;
   if (o.kind === 'caught' && o.pending) {
     modal = o.pending.modal; modal.at = T; catchSound(res);
-    charHappyUntil = T + 6; catHappyUntil = T + 3;
+    charHappyUntil = T + 2.5; catHappyUntil = T + 1.8;   /* v7: vui ngắn, yên */
     /* đứng giơ cần sau popup cho tới khi popup đóng (mọi nút đóng đều được) */
     postFight = { pose:'win', state:'win', cat:'happy', modal:true,
                   t0:T, until:T + 86400, from:carry };
     if (o.pending.ups) levelUpToast();
   } else if (o.kind === 'snapped') {
-    postFight = { pose:'snapped', state:'snapped', cat:'startled', modal:false,
+    postFight = { pose:'snapped', state:'snapped', cat:'watch', modal:false,   /* giật mình đã qua ở outro */
                   t0:T, until:T + 1.2, from:carry };
     toast('Đứt dây! Cá to quá — nhả tay khi cá giãy, hoặc nâng dây/cần');
   } else if (o.kind === 'escaped') {
@@ -1543,7 +1550,7 @@ function toggleRow(y, icon, label, desc, on, cb) {
 }
 function drawMore() {
   screenBg();
-  heading('Thêm', L.titleOf(S) + ' · cấp ' + S.level + ' · Câu Cá Chill v6', 'nav-settings');
+  heading('Thêm', L.titleOf(S) + ' · cấp ' + S.level + ' · Câu Cá Chill v7', 'nav-settings');
   var y = HUD_H + 112;
   panel(20, y, W - 40, 168, 26);
   c.save(); A.rr(c, 36, y + 16, 250, 136, 20); c.clip();
@@ -1574,7 +1581,7 @@ function drawMore() {
     W / 2, y + 682, 21, MUTED, 'center', 700);
   btn(190, y + 714, 340, 66, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
     { color: '#ffffff', textColor: '#c94a4a', size: 24, stroke: 'rgba(201,74,74,.55)', icon:'icons/trash', iconSize:52 });
-  txt('Câu Cá Chill v6 · 6 địa điểm · 72 loài cá · làm để chill', W / 2, NAV_Y - 30, 19, MUTED, 'center', 700);
+  txt('Câu Cá Chill v7 · 6 địa điểm · 72 loài cá · làm để chill', W / 2, NAV_Y - 30, 19, MUTED, 'center', 700);
 }
 
 /* ---------------- Hộp thoại ---------------- */
@@ -2160,7 +2167,7 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v6', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v7', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
@@ -2188,6 +2195,8 @@ window.__game = {
     resetFishing(); modal = null; pointer.held = false; screen = 'fish';
     return fishing.phase; },
   fightAnim: function () { return fightAnimSnapshot(FA, fishing.fight); },
+  sceneCatState: sceneCatState,
+  lastCatDraw: function () { return typeof A.lastCatDraw === 'function' ? A.lastCatDraw() : null; },
   /* móc test thuần: chạy đúng animator thật với gameplay giả lập, không cheat UI */
   fightAnimTest: { make: makeFightAnim, step: stepFightAnimator,
     desired: desiredFightState, fishTarget: fightFishTarget,

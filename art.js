@@ -1,5 +1,5 @@
 'use strict';
-/* Câu Cá Chill v6 — FULL PIXEL hi-bit thật.
+/* Câu Cá Chill v7 — FULL PIXEL hi-bit thật, nhân vật/mèo chill đứng yên (art v6).
    Mọi hình là asset pixel v6 (assets-v6/, PNG lossless, alpha cứng,
    1 pixel art = 2px logic trên canvas 720x1280) vẽ nearest-neighbor:
    imageSmoothingEnabled=false ở MỌI lần drawImage, vị trí/cỡ snap chẵn
@@ -278,7 +278,7 @@ function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
 
 /* ---------------- Nhân vật + mèo: frame thật theo manifest ---------------- */
 var FIGHT_STATS = { frames: 0, seatedFrames: 0, substitutions: 0, missingFrames: 0 };
-var FIGHT_DRAW_DEPTH = 0, LAST_FIGHT_DRAW = null, LAST_CHAR_DRAW = null;
+var FIGHT_DRAW_DEPTH = 0, LAST_FIGHT_DRAW = null, LAST_CHAR_DRAW = null, LAST_CAT_DRAW = null;
 function actorFiles() {
   var out = [];
   ['char', 'cat'].forEach(function (who) {
@@ -304,12 +304,32 @@ function preloadFight() {
   return Promise.all(rounds).then(function () { return fightAssetsState(); });
 }
 preloadFight();   /* 56 frame nhân vật+mèo (~0,7MB) tải ngay khi mở; nền/cá/UI lười theo màn */
-function pickFrame(anim, elapsed, t) {
+function pickFrame(anim, elapsed, t) {   /* v7: chỉ còn quăng cần dùng chuỗi này */
   var n = anim.frames.length, i;
   if (anim.loop) i = Math.floor((elapsed === undefined || elapsed === null ? t : elapsed) * anim.fps);
   else i = Math.floor((elapsed || 0) * anim.fps);
   if (anim.loop) return ((i % n) + n) % n;
   return clamp(i, 0, n - 1);
+}
+/* V7 — CHILL: mỗi trạng thái MỘT frame chính đứng yên. Các frame trong bộ
+   v6 khác nhau cả chân/ghế/mặt/tay nên loop 4-10fps nhìn nhún/nhấp nháy
+   (kể cả frame chớp mắt idle-3 cũng đổi chân) — yên hẳn tốt hơn nhún.
+   Chỉ hai chuỗi một-lần còn lại: quăng cần (cast, theo castU thật) và
+   cá thoát (escaped: tiếc 0,35s rồi đứng buồn). Selector thuần này là
+   nguồn duy nhất quyết frame sẽ vẽ; test/đo gọi qua CCArt.actorFrame. */
+var ACTOR_FRAME = {
+  char: { idle:0, hook:0, pullLight:1, pullHard:0, yanked:0, balance:0,
+          danger:0, win:0, snapped:1, happy:0 },
+  cat: { idle:0, watch:2, startled:0, happy:0 }
+};
+function actorFrame(who, name, t, elapsed) {
+  if (!ACTORS[who][name]) name = 'idle';
+  var anim = ACTORS[who][name], idx;
+  if (who === 'char' && name === 'cast') idx = pickFrame(anim, elapsed, t);
+  else if (who === 'char' && name === 'escaped') idx = (elapsed || 0) < 0.35 ? 0 : 1;
+  else idx = ACTOR_FRAME[who][name] || 0;
+  idx = clamp(idx, 0, anim.frames.length - 1);
+  return { name: name, index: idx, file: anim.frames[idx].file };
 }
 /* Vẽ 1 frame neo ở chân, KHÔNG xoay/nén (giữ lưới pixel), chỉ dịch chẵn.
    Frame chưa sẵn thì mượn frame khác CÙNG tư thế, rồi tư thế đứng kề —
@@ -336,9 +356,9 @@ function readyFrame(who, name, idx) {
   return null;
 }
 function drawActor(c, who, name, x, y, h, t, elapsed, offsetX, offsetY) {
-  var anim = ACTORS[who][name] || ACTORS[who].idle;
-  if (!ACTORS[who][name]) name = 'idle';
-  var idx = pickFrame(anim, elapsed, t);
+  var sel = actorFrame(who, name, t, elapsed);
+  name = sel.name;
+  var idx = sel.index;
   var got = readyFrame(who, name, idx), substituted = false;
   if (!got && who === 'char') {
     var adj = ADJACENT[name] || ['balance'], i;
@@ -375,13 +395,15 @@ function drawCharacter(c, x, y, s, t, pose, o) {
 }
 function drawCat(c, x, y, s, t, happy) {
   pxEllipse(c, x, y + 4 * s, 44 * s, 8 * s, 'rgba(25,38,45,.20)');
-  drawActor(c, 'cat', happy ? 'happy' : 'idle', x, y, 152 * s * 0.92, t, null);
+  var r = drawActor(c, 'cat', happy ? 'happy' : 'idle', x, y, 152 * s * 0.92, t, null);
+  if (r) LAST_CAT_DRAW = { pose: r.name, file: r.file, frame: r.index };
 }
 function drawCatState(c, x, y, s, t, state, happy, elapsed) {
   var name = state && ACTORS.cat[state] ? state : happy ? 'happy' : 'idle';
   pxEllipse(c, x, y + 4 * s, 44 * s, 8 * s, 'rgba(25,38,45,.20)');
-  drawActor(c, 'cat', name, x, y, 152 * s * 0.92, t,
+  var r = drawActor(c, 'cat', name, x, y, 152 * s * 0.92, t,
             name === 'startled' ? (elapsed === undefined ? 0.2 : elapsed) : null);
+  if (r) LAST_CAT_DRAW = { pose: r.name, file: r.file, frame: r.index };
 }
 function drawFightCharacter(c, x, y, s, t, anim) {
   anim = anim || {};
@@ -460,7 +482,6 @@ function fightRodGeometry(grip, v, k, anim) {
   else { tip = P(192 - b * 54, -(152 - b * 70)); ctrl = P(102, -(128 - b * 14)); }
   if (v.fightFish && a.state !== 'snapped' && a.pose !== 'win')
     tip.x += clamp((v.fightFish.x - 560) * 0.10, -16, 16);
-  if (a.state === 'danger') { tip.x += Math.sin(t * 63) * 3; tip.y += Math.cos(t * 57) * 2; }
   return { tip: { x: snap(tip.x), y: snap(tip.y) }, ctrl: ctrl };
 }
 function drawFightFish(c, v) {
@@ -498,7 +519,7 @@ function drawFightLine(c, tip, v, anim, geo) {
   var f = v.fightFish, b = v.bobber, t = v.t, a = anim || v.anim || {};
   var danger = a.state === 'danger' || f.tension >= 88;
   var col = danger && !f.outro ? '#ff4b3e' : f.tension >= 72 && !f.outro ? '#ffd9c9' : '#ffffff';
-  var vib = danger && !f.outro ? 4.6 : f.struggling ? 2.0 : 0.5;
+  var vib = danger && !f.outro ? 1.2 : f.struggling ? 0.8 : 0.3;   /* v7: dây căng đỏ, không rung bần bật */
   var mouth = geo ? { x: geo.mouthX, y: geo.mouthY } : { x: f.mouthX, y: f.mouthY };  /* miệng manifest */
   if (f.outro === 'snapped') {
     var u = f.outroU, end = { x: tip.x + 96 - u * 34 + Math.sin(t * 17) * 8, y: tip.y + 38 + u * 74 };
@@ -571,7 +592,7 @@ function drawDockAndActors(c, v, waterY) {
   var standAnim = v.anim || (v.phase === 'bite' || v.phase === 'fight' || v.phase === 'outro'
     ? { pose: v.phase === 'fight' ? 'pullLight' : v.phase === 'outro' ? 'balance' : 'hook',
         state: v.phase, stateT: v.phaseT === undefined ? 0.2 : v.phaseT, cranking: false, slack: 0,
-        offsetX: v.phase === 'bite' ? Math.sin(t * 22) * 3 * k : 0, offsetY: 0 }
+        offsetX: 0, offsetY: 0 }   /* v7: cá cắn đứng yên giật cần, không rung */
     : null);
   var seated = !standAnim && (v.pose === 'idle' || !v.pose);
   c.save();
@@ -626,7 +647,7 @@ function drawDockAndActors(c, v, waterY) {
     /* power: giữ frame vung sau; casting: chạy 4 frame theo castU thật */
     var el = v.phase === 'casting' ? clamp(v.castU || 0, 0, 1) * 0.62 + 0.06 : 0.16;
     grip = drawCharacter(c, X + 258, floor + 2, k, t, 'cast', { elapsed: el });
-  } else if (pose === 'happy') grip = drawCharacter(c, X + 258, floor + 2, k, t, 'happy', { elapsed: (t % 1.2) });
+  } else if (pose === 'happy') grip = drawCharacter(c, X + 258, floor + 2, k, t, 'happy');   /* v7: 1 frame yên, không lặp */
   else grip = drawCharacter(c, X + 264, floor + 2, k, t, 'idle');
   drawAnchored(c, 'prop-bucket', X + 382, floor + 8, 64 * k, 0.5, 1.0);
   var bend = v.bend || 0, tip, ctrl;
@@ -645,13 +666,7 @@ function drawDockAndActors(c, v, waterY) {
     ctrl = { x: grip.x + 100 * k, y: grip.y - 100 * k };
   }
   drawRod(c, grip, ctrl, tip, v.rodColor);
-  if (v.anim && v.anim.cranking && grip.reel) {       /* tay quay máy: chấm pixel chạy vòng */
-    for (var ci = 0; ci < 8; ci++) {
-      var an2 = t * 11 - ci * 0.55, rad = (15 + (ci % 3) * 5) * k;
-      px(c, grip.reel.x + Math.cos(an2) * rad, grip.reel.y + Math.sin(an2) * rad,
-         ci < 3 ? 6 : 4, ci < 3 ? '#ffe08a' : 'rgba(255,244,205,.65)');
-    }
-  }
+  /* v7: bỏ sparkle quay máy xoay nhanh — giữ cần yên, cá/dây/thanh tự kể chuyện */
   v._rodTip = tip; v._grip = grip;
   v._catPos = { x: X + 146, y: floor - 58 * k };
   v._dockY = floor;
@@ -868,6 +883,8 @@ window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, bands: ba
   preloadFight: preloadFight, fightAssetsState: fightAssetsState,
   lastFightDraw: function () { return LAST_FIGHT_DRAW ? Object.assign({}, LAST_FIGHT_DRAW) : null; },
   lastCharDraw: function () { return LAST_CHAR_DRAW ? Object.assign({}, LAST_CHAR_DRAW) : null; },
+  lastCatDraw: function () { return LAST_CAT_DRAW ? Object.assign({}, LAST_CAT_DRAW) : null; },
+  actorFrame: actorFrame, actorTiming: ACTOR_FRAME,
   fightDrawStats: function () { return Object.assign({}, FIGHT_STATS); },
   assetsReady: function () { return requested().filter(function (k) { return IMGS[k].ready; }); } };
 })();
