@@ -9,7 +9,7 @@
    lặng chơi tiếp. Đang ?shot= (chụp kiểm thử) thì không tự kiểm tra.
    Đang câu/có hộp thoại thì hoãn, chờ về rảnh mới tải lại. */
 (function () {
-var VERSION = 'v5';
+var VERSION = 'v6';
 var MIN_CHECK_GAP_MS = 60000;    /* quay lại tab: tối đa 1 lần/phút */
 var PENDING_POLL_MS = 5000;      /* hoãn vì đang câu: chỉ nhìn trạng thái máy, không fetch */
 var state = { version: VERSION, serverVersion: null, lastCheckAt: null,

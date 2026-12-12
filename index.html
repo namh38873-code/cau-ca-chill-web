@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a3345">
-<title>Câu Cá Chill v5 — câu cá thư giãn, nuôi bể cá</title>
+<title>Câu Cá Chill v6 — câu cá thư giãn, nuôi bể cá</title>
 <meta name="description" content="Game câu cá chill 2D dọc: 6 địa điểm, 72 loài cá, bể cá nuôi thật, lưới bị động, nhiệm vụ ngày. Chơi ngay trên điện thoại.">
 <style>
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
-    background: radial-gradient(120% 90% at 50% 0%, #14566e 0%, #0a3345 55%, #06222f 100%);
+    background: #0a3345;
     overflow: hidden; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -22,17 +22,18 @@
   canvas {
     display: block;
     touch-action: none;
-    box-shadow: 0 18px 60px rgba(0,0,0,.45);
+    box-shadow: 8px 8px 0 rgba(0,0,0,.35);
+    image-rendering: pixelated;
   }
-  @media (min-aspect-ratio: 3/4) { canvas { border-radius: 22px; } }
+  
 </style>
 </head>
 <body>
 <div id="wrap"><canvas id="game"></canvas></div>
-<script src="update.js?v=5"></script>
-<script src="logic.js?v=5"></script>
-<script src="art.js?v=5"></script>
-<script src="audio.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="update.js?v=6"></script>
+<script src="logic.js?v=6"></script>
+<script src="art.js?v=6"></script>
+<script src="audio.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
