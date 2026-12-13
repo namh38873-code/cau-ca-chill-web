@@ -24,8 +24,8 @@
    Khi lên version mới: đổi VERSION + ASSET_Q ở đây cùng lúc với
    update.js/index.html/version.json, chạy pwa-precache.js --write
    (thư mục cau-ca-chill-tests) để làm mới danh sách ảnh. */
-var VERSION = 'v8';
-var ASSET_Q = '?v=8';                 /* đúng query art.js/index.html đang dùng */
+var VERSION = 'v9';
+var ASSET_Q = '?v=9';                 /* đúng query art.js/index.html đang dùng */
 var CACHE = 'cau-ca-chill-' + VERSION;
 var NET_TIMEOUT_MS = 4000;            /* mạng treo lâu hơn thì chơi bản trong máy */
 var SHELL = ['index.html', 'manifest.webmanifest',

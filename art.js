@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (r.path.indexOf('assets-v8/') === 0 ? '' : 'assets-v6/') + r.path + '?v=8' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (r.path.indexOf('assets-v8/') === 0 ? '' : 'assets-v6/') + r.path + '?v=9' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -394,10 +394,13 @@ function textureRaw(c, name, x, y, w, h, r, overlay, img) {
       PATTERNS[name] = cv;
     }
     var tile = PATTERNS[name], tx, ty;
+    /* v9: texture chỉ còn là vân nhẹ trên màu phẳng, không tranh chữ. */
+    c.globalAlpha = name === 'paper-cream' ? 0.16 : name === 'wood-light' ? 0.30 : 0.22;
     for (ty = Math.floor(y / 256) * 256; ty < y + h; ty += 256)
       for (tx = Math.floor(x / 256) * 256; tx < x + w; tx += 256)
         if (tx + 256 > x && ty + 256 > y) c.drawImage(tile, tx, ty);
   }
+  c.globalAlpha = 1;
   if (overlay) { c.fillStyle = overlay; c.fillRect(x, y, w, h); }
   c.restore();
 }
@@ -1278,11 +1281,9 @@ function drawTank(c, v) {
       /* tên cá CHỈ bằng pixel font; font chưa nạp thì bỏ chữ, không chữ mịn dự phòng */
       var tw = even(window.CCPixelFont.measure(f.name, 19, 700) + 22);
       var nx = snap(fx - tw / 2), ny = snap(fy - size * 0.30 - 36);
-      texture(c, 'wood-dark-teal', nx, ny, tw, 30, 8, 'rgba(6,30,42,.25)');
-      pxFrame(c, nx, ny, tw, 30, 8, 'rgba(240,215,170,.85)', 2);
-      px(c, nx + 6, ny + 6, 2, '#ffe08a'); px(c, nx + tw - 8, ny + 6, 2, '#ffe08a');
+      c.fillStyle = 'rgba(18,52,66,.88)'; rr(c, nx, ny, tw, 30, 8); c.fill();
       window.CCPixelFont.draw(c, f.name, snap(fx), ny + 15, 19, '#fff6e2', 'center', 700,
-                              { baseline: 'middle', shadow: 'rgba(4,22,32,.85)' });
+                              { baseline: 'middle' });
     }
     positions.push({ x: fx, y: fy, size: size });
   });
