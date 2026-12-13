@@ -1769,15 +1769,16 @@ function drawFishScreen() {
   /* cá giằng co + dây + phao vẽ trong art.js theo v.fightFish (một hệ nối dây) */
   if (v.npc && v._npcPos) {
     var vi2 = v.npc.info;
-    buttons.push({ x:Math.max(0, v._npcPos.cx - 58), y:v._npcPos.y, w:116, h:v._npcPos.h * 0.44,   /* đầu/thân trên: không tranh chạm với Mochi */
+    var npcHeadY = v._npcPos.headY === undefined ? v._npcPos.y : v._npcPos.headY;
+    buttons.push({ x:Math.max(0, v._npcPos.cx - 62), y:npcHeadY - 6, w:124, h:(v._npcPos.floor - npcHeadY) * 0.62,   /* đầu/thân trên: không tranh chạm với Mochi */
       label:'Nói chuyện với ' + vi2.name, o:{}, cb:function () {
         if (fishing.phase !== 'idle') { toast('Thu cần đã rồi mình nói chuyện nhé'); return; }
         SND.play('visitor'); modal = { type:'visitor', at:T };
       } });
-    if (vi2.actionable) rewardBadge(v._npcPos.cx + 44, v._npcPos.y + 8, 1);
+    if (vi2.actionable) rewardBadge(v._npcPos.cx + 48, npcHeadY - 2, 1);
     else if (!vi2.done) {
-      c.fillStyle = 'rgba(18,52,66,.94)'; A.rr(c, v._npcPos.cx - 30, v._npcPos.y - 18, 60, 34, 12); c.fill();
-      txt('...', v._npcPos.cx, v._npcPos.y - 2, UI.body, '#fff3d9', 'center', 900);
+      c.fillStyle = 'rgba(18,52,66,.94)'; A.rr(c, v._npcPos.cx - 30, npcHeadY - 42, 60, 34, 12); c.fill();
+      txt('...', v._npcPos.cx, npcHeadY - 26, UI.body, '#fff3d9', 'center', 900);
     }
   }
   if (currentHotspot && (fishing.phase === 'idle' || fishing.phase === 'power')) {
@@ -1799,13 +1800,15 @@ function drawFishScreen() {
   /* Quà Mochi: hộp quà thật cạnh mèo khi tới ngày, chạm là nhận */
   if (v._catPos && fishing.phase === 'idle' && L.catGiftInfo(S, Date.now()).ready) {
     /* v12: hộp quà nép mép trái cầu, không đè lên Mochi nữa; nút quà
-       đẩy sau nút mèo nên vùng chồng nhau quà luôn thắng. */
-    var gx = 44, gy = v._catPos.y + 38;
+       đẩy sau nút mèo nên vùng chồng nhau quà luôn thắng. V13 QA:
+       có khách đứng đầu cầu thì quà dời hẳn ra cuối cầu cạnh xô cá,
+       không che chân khách/Mochi/cần thủ. */
+    var gx = v.npc ? 398 : 44, gy = v._catPos.y + 38;
     A.pxEllipse(c, gx, gy + 30, 44, 10, 'rgba(10,30,40,.35)');
     A.drawImg(c, 'v8/icons/mochi-gift', gx, gy, 72, 72, { shadow:true });
     c.fillStyle = '#c94f43'; A.rr(c, gx - 34, gy - 72, 68, 30, 10); c.fill();
     txt('Quà', gx, gy - 56, 19, '#ffffff', 'center', 900);
-    buttons.push({ x:0, y:gy - 84, w:76, h:140, label:'Nhận quà của Mochi', o:{},
+    buttons.push({ x:v.npc ? gx - 38 : 0, y:gy - 84, w:76, h:140, label:'Nhận quà của Mochi', o:{},
       cb: function () {
         var r = L.claimCatGift(S, Date.now(), Math.random);
         if (!r.ok) { SND.play('denied'); toast(r.why); return; }
@@ -2068,25 +2071,28 @@ function drawFishControls(e) {
 
   if (fishing.phase === 'power') {
     var pz = L.zoneForPower(fishing.power);
-    txt('Thả tay chọn vùng · vạch vàng là quăng đẹp', W / 2, y + 18, UI.body, '#ffe79a', 'center', 900);
-    var px = 40, pw = W - 80, py = y + 88;
-    /* v13 QA: nhãn nằm HẲN trên thanh, kim/icon ổ chỉ chạy trong thanh
-       30px phía dưới — mọi vị trí kim đều đọc đủ 3 vùng. */
-    [['near','#35719b','#8fd0f2','GẦN','nhanh · hiền'],['mid','#17976a','#7fe8c0','GIỮA','cân bằng'],
-     ['far','#6d5a9e','#c9b8f2','XA','to · hiếm']].forEach(function (z, zi) {
+    /* v13 QA cuối: ba hàng chữ cũ (hướng dẫn + tên vùng + chú thích)
+       chỉ cách nhau 30/24px trong khi hộp mực body cao 38, line 43 —
+       dấu của dòng trên gần chạm nhãn dưới. Gộp tên vùng + chú thích
+       thành MỘT dòng ngắn (đo PF: 175/158/136 < ô vùng 213), hai dòng
+       chữ cách tâm 44px, kim chỉ thò 5px trên thanh nên không chạm
+       chữ ở bất kỳ vị trí nào; nút dưới nhích xuống, vẫn cao 74. */
+    txt('Thả tay chọn vùng · vạch vàng là quăng đẹp', W / 2, y + 22, UI.body, '#ffe79a', 'center', 900);
+    var px = 40, pw = W - 80, py = y + 96;
+    [['near','#35719b','#8fd0f2','GẦN · nhanh'],['mid','#17976a','#7fe8c0','GIỮA · vừa'],
+     ['far','#6d5a9e','#c9b8f2','XA · hiếm']].forEach(function (z, zi) {
       var zx = px + pw * zi / 3, zw = pw / 3;
-      txt(z[3], zx + zw / 2, y + 48, UI.body, pz === z[0] ? '#ffffff' : z[2], 'center', 900);
-      txt(z[4], zx + zw / 2, y + 72, UI.caption, 'rgba(255,255,255,.82)', 'center', 800);
-      c.fillStyle = z[1]; A.rr(c, zx + 3, py, zw - 6, 30, 10); c.fill();
-      if (pz === z[0]) A.pxFrame(c, zx + 3, py, zw - 6, 30, 10, '#ffffff', 4);
+      txt(z[3], zx + zw / 2, y + 66, UI.body, pz === z[0] ? '#ffffff' : z[2], 'center', 900);
+      c.fillStyle = z[1]; A.rr(c, zx + 3, py, zw - 6, 32, 10); c.fill();
+      if (pz === z[0]) A.pxFrame(c, zx + 3, py, zw - 6, 32, 10, '#ffffff', 4);
       c.fillStyle = '#f2c94c';
-      R(px + pw * ((zi + 0.5) / 3 - 0.055), py + 20, pw * 0.11, 8);
+      R(px + pw * ((zi + 0.5) / 3 - 0.055), py + 22, pw * 0.11, 8);
     });
     if (currentHotspot)
-      A.drawImg(c, 'v13/icons/o-ca', px + pw * currentHotspot.x, py + 15, 30, 30);
+      A.drawImg(c, 'v13/icons/o-ca', px + pw * currentHotspot.x, py + 16, 30, 30);
     var mx2 = px + pw * fishing.power;
-    c.fillStyle = '#ffffff'; A.rr(c, mx2 - 6, py - 5, 12, 40, 6); c.fill();
-    A.pxFrame(c, mx2 - 6, py - 5, 12, 40, 6, '#173a4a', 3);
+    c.fillStyle = '#ffffff'; A.rr(c, mx2 - 6, py - 5, 12, 42, 6); c.fill();
+    A.pxFrame(c, mx2 - 6, py - 5, 12, 42, 6, '#173a4a', 3);
   }
   var labels = {
     idle: ['GIỮ RỒI THẢ ĐỂ QUĂNG', TEAL, 'icons/nav-fish'],
@@ -2103,8 +2109,8 @@ function drawFishControls(e) {
     cur = ['GIỮ RỒI THẢ · chuỗi ' + L.streakInfo(S).clean, TEAL, 'icons/nav-fish'];
   if (fishing.phase === 'idle' && L.basketFull(S))
     cur = ['GIỎ ĐẦY — CHẠM ĐỂ DỌN GIỎ', '#c94a4a', 'icons/nav-basket'];
-  var big = btn(UI.margin, fishing.phase === 'power' ? y + 132 : y + 112,
-    contentW(), fishing.phase === 'power' ? 80 : 96, cur[0], fishButtonTap,
+  var big = btn(UI.margin, fishing.phase === 'power' ? y + 142 : y + 112,
+    contentW(), fishing.phase === 'power' ? 74 : 96, cur[0], fishButtonTap,
     { color:cur[1], size:UI.label, icon:cur[2], iconSize:64, fishButton:true });
   big.o.fishButton = true;
 }

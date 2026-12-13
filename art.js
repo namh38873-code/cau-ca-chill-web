@@ -1010,10 +1010,23 @@ function drawDockAndActors(c, v, waterY) {
     }
   }
   if (has('daigo')) drawAnchored(c, 'v8/props/corner-radio', X + 386, floor + 10, 104 * k, 0.5, 1.0);
-  /* V13 NPC: nép đầu cầu bên trái, nhỏ hơn cần thủ một nấc vì đứng sau;
-     vẽ trước người/mèo nên Mochi thấy trọn, cần/dây phía phải không bị che.
-     Giữ nguyên chỗ cả lúc fight — không biến mất hay nhảy vị trí. */
-  v._npcPos = v.npc ? drawNPC(c, v.npc.id, X + (v.npc.x || 88), floor - 4, k * 0.66) : null;
+  /* V13 QA cuối — khách ghé cầu là người TOÀN THÂN đứng đầu cầu, cỡ
+     0.98 (sprite 282, người lớn cao ~252-264 logic, ngang cần thủ
+     ngồi 260; bản 0.66 cũ chỉ ló đầu/thân trên sau Mochi). Tâm x đo
+     alpha từng sprite 148x160 sao cho mép mực trái ~6, không cắt mép
+     kể cả nón lá/túi cá/lưới; số thứ hai là đỉnh mực native để bong
+     bóng/nút chạm bám đúng đầu (Bé Na thấp hơn hẳn). Có khách thì
+     Mochi nhích sang X+148 nhường đầu cầu (vẫn vẽ sau người, thấy
+     trọn), hộp quà dời cuối cầu trong app.js; không khách mọi vị
+     trí v12 giữ nguyên. Vẽ khách trước cần thủ/mèo/cần nên cần và
+     dây phía phải không bị che; giữ nguyên chỗ cả lúc fight. */
+  var NPC_DOCK = { 'anh-tu':[94,10], 'ba-ngoai':[66,14], 'be-sen':[77,44],
+    'chi-may':[80,14], 'chu-ut':[84,10], 'co-hai':[112,9],
+    'ong-ba':[110,6], 'ong-hai':[124,20] };
+  var npcSpot = v.npc ? (NPC_DOCK[v.npc.id] || [88,10]) : null;
+  v._npcPos = v.npc ? drawNPC(c, v.npc.id, X + (v.npc.x || npcSpot[0]), floor - 2, k * 0.98) : null;
+  if (v._npcPos) v._npcPos.headY = v._npcPos.y + v._npcPos.h * npcSpot[1] / 160;
+  var catX = X + (v.npc ? 148 : 110);
   var pose = v.pose || 'idle', grip, tip, ctrl, rodDrawn = false;
   var move = !standAnim && v.charMove ? v.charMove : null;
   var charPose = standAnim ? standAnim.pose
@@ -1048,12 +1061,12 @@ function drawDockAndActors(c, v, waterY) {
   /* v12: Mochi dời hẳn sang trái ghế (X+110, đo alpha: ngồi 71..181,
      ghế bắt đầu 182) và vẽ SAU nhân vật nhưng TRƯỚC xô/cần/dây — thấy
      trọn mèo, không còn bị ghế/người che như ảnh máy thật v11. */
-  drawCatState(c, X + 110, floor + 2, k, t, v.catState, v.catHappy,
+  drawCatState(c, catX, floor + 2, k, t, v.catState, v.catHappy,
                standAnim ? standAnim.stateT : v.phaseT);
   drawAnchored(c, 'prop-bucket', X + (has('daigo') ? 322 : 382), floor + 8, 64 * k, 0.5, 1.0);
   if (!rodDrawn) { computeRod(grip); drawRod(c, grip, ctrl, tip, v.rodColor); }
   v._rodTip = tip; v._grip = grip;
-  v._catPos = { x: X + 110, y: floor - 58 * k };
+  v._catPos = { x: catX, y: floor - 58 * k };
   v._dockY = floor;
   if (v.fightFish) {
     var geo = drawFightFish(c, v);
