@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (r.path.indexOf('assets-v8/') === 0 ? '' : 'assets-v6/') + r.path + '?v=9' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (r.path.indexOf('assets-v8/') === 0 ? '' : 'assets-v6/') + r.path + '?v=10' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -1275,17 +1275,9 @@ function drawTank(c, v) {
     });
   }
   swim.forEach(function (a) {
-    var f = a.f, idx = a.idx, size = a.size, dir = a.dir, fx = a.x, fy = a.y;
-    drawFish(c, f.sp, f.variant, fx, fy, size, dir, t, { phase: idx * 1.9, frameMs: 185 });
-    if (f.name && window.CCPixelFont && window.CCPixelFont.draw && window.CCPixelFont.measure) {
-      /* tên cá CHỈ bằng pixel font; font chưa nạp thì bỏ chữ, không chữ mịn dự phòng */
-      var tw = even(window.CCPixelFont.measure(f.name, 19, 700) + 22);
-      var nx = snap(fx - tw / 2), ny = snap(fy - size * 0.30 - 36);
-      c.fillStyle = 'rgba(18,52,66,.88)'; rr(c, nx, ny, tw, 30, 8); c.fill();
-      window.CCPixelFont.draw(c, f.name, snap(fx), ny + 15, 19, '#fff6e2', 'center', 700,
-                              { baseline: 'middle' });
-    }
-    positions.push({ x: fx, y: fy, size: size });
+    drawFish(c, a.f.sp, a.f.variant, a.x, a.y, a.size, a.dir, t,
+             { phase: a.idx * 1.9, frameMs: 185 });
+    positions.push({ x: a.x, y: a.y, size: a.size });
   });
   if (v.foodFx > 0) for (i = 0; i < 34; i++) {
     var fp = ((1 - v.foodFx) * 1.4 + hash(i * 7) * 0.5) % 1.2;
@@ -1301,6 +1293,31 @@ function drawTank(c, v) {
   for (i = 0; i < 12; i++) c.fillRect(snap(X + 52 + i * 10), snap(Y + H - (i + 1) * H / 12), 58, even(H / 12) + 2);
   c.fillStyle = 'rgba(255,255,255,.20)';
   for (i = 0; i < 12; i++) c.fillRect(snap(X + 132 + i * 10), snap(Y + H - (i + 1) * H / 12), 16, even(H / 12) + 2);
+  /* v10: nhãn tên vẽ SAU CÙNG (trên cá, trang trí, thức ăn, rêu và vệt
+     kính) nên không con cá nào che mất chữ nữa; nhãn kẹp trong bể và
+     tự né nhau theo chiều dọc — hai nhãn không bao giờ chồng nhau. */
+  if (window.CCPixelFont && window.CCPixelFont.draw && window.CCPixelFont.measure) {
+    var placed = [];
+    swim.forEach(function (a) {
+      if (!a.f.name) return;
+      var tw = Math.min(W - 16, even(window.CCPixelFont.measure(a.f.name, 20, 700) + 28));
+      var nx = snap(clamp(a.x - tw / 2, X + 8, X + W - 8 - tw));
+      var base = a.y - a.size * 0.30 - 46, ny = null;
+      [0, -44, 44, -88, 88, -132, 132, -176, 176, -220, 220].forEach(function (off) {
+        if (ny !== null) return;
+        var cy = snap(clamp(base + off, Y + 8, Y + H - 48));
+        var hit = placed.some(function (q) {
+          return nx < q.x + q.w + 6 && q.x < nx + tw + 6 &&
+                 cy < q.y + 46 && q.y < cy + 46; });
+        if (!hit) ny = cy;
+      });
+      if (ny === null) ny = snap(clamp(base, Y + 8, Y + H - 48));
+      placed.push({ x: nx, y: ny, w: tw });
+      c.fillStyle = 'rgba(18,52,66,.92)'; rr(c, nx, ny, tw, 40, 8); c.fill();
+      window.CCPixelFont.draw(c, a.f.name, snap(nx + tw / 2), ny + 20, 20, '#fff6e2',
+                              'center', 700, { baseline: 'middle' });
+    });
+  }
   c.restore();
   pxFrame(c, X - 6, Y - 6, W + 12, H + 12, 14, '#173a46', 10);
   pxFrame(c, X + 4, Y + 4, W - 8, H - 8, 12, 'rgba(210,240,250,.95)', 4);
