@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=11' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=12' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -886,7 +886,7 @@ function drawDockAndActors(c, v, waterY) {
     }
   }
   /* Góc chill v8 (đợt 7, cỡ manifest): bếp trà 84k ở đầu cầu lớp trước
-     thảm/lều nhưng TRƯỚC mèo (mèo 146 và cần thủ 258 không bị che), đài
+     thảm/lều nhưng TRƯỚC mèo (mèo 110 và cần thủ 258 không bị che), đài
      gỗ 104k gồm ăng-ten ở cuối cầu trước cột đèn, xô cá nhích về phía
      cần thủ khi có đài. Cả hai sprite đứng yên hẳn; chỉ 3 ô hơi trà bay
      chậm 3 giây một vòng. */
@@ -900,8 +900,6 @@ function drawDockAndActors(c, v, waterY) {
     }
   }
   if (has('daigo')) drawAnchored(c, 'v8/props/corner-radio', X + 386, floor + 10, 104 * k, 0.5, 1.0);
-  drawCatState(c, X + 146, floor + 2, k, t, v.catState, v.catHappy,
-               standAnim ? standAnim.stateT : v.phaseT);
   var pose = v.pose || 'idle', grip, tip, ctrl, rodDrawn = false;
   var move = !standAnim && v.charMove ? v.charMove : null;
   var charPose = standAnim ? standAnim.pose
@@ -933,10 +931,15 @@ function drawDockAndActors(c, v, waterY) {
   } else if (pose === 'happy')
     grip = drawCharacter(c, X + 258, floor + 2, k, t, 'happy', { noRod: true, before: beforeChar });
   else grip = drawCharacter(c, X + 258, floor + 2, k, t, 'idle', { noRod: true, before: beforeChar });
+  /* v12: Mochi dời hẳn sang trái ghế (X+110, đo alpha: ngồi 71..181,
+     ghế bắt đầu 182) và vẽ SAU nhân vật nhưng TRƯỚC xô/cần/dây — thấy
+     trọn mèo, không còn bị ghế/người che như ảnh máy thật v11. */
+  drawCatState(c, X + 110, floor + 2, k, t, v.catState, v.catHappy,
+               standAnim ? standAnim.stateT : v.phaseT);
   drawAnchored(c, 'prop-bucket', X + (has('daigo') ? 322 : 382), floor + 8, 64 * k, 0.5, 1.0);
   if (!rodDrawn) { computeRod(grip); drawRod(c, grip, ctrl, tip, v.rodColor); }
   v._rodTip = tip; v._grip = grip;
-  v._catPos = { x: X + 146, y: floor - 58 * k };
+  v._catPos = { x: X + 110, y: floor - 58 * k };
   v._dockY = floor;
   if (v.fightFish) {
     var geo = drawFightFish(c, v);

@@ -264,7 +264,7 @@ function cachedGuests() {
   return guestCache;
 }
 function dropGuestCache() {
-  guestCache = null; badgeCache = null; questBadgeCacheKey = null;
+  guestCache = null; dropBadgeCache();
 }
 /* Suy badge/kỷ vật từ chính danh sách đã cache — gọi guestBadge() hay
    guestKeepsakes() của logic là chấm lại cả sổ sau lưng cache. */
@@ -282,9 +282,10 @@ function guestSummary() {
       .map(function (x) { return { id:x.id, client:x.client,
         name:x.keepsake.name, art:x.keepsake.art }; }) };
 }
-function openGuests(id) {
+function openGuests(id, page) {
   dropGuestCache();
-  modal = { type:'guests', id: id || null, confirm: null, reward: null };
+  modal = { type:'guests', id: id || null, confirm: null, reward: null,
+            page: page || 0 };
 }
 var badgeCache = null, badgeCacheT = -9, badgeCacheKey = '';
 function v8Badges() {
@@ -309,16 +310,105 @@ function v8Badges() {
   };
   badgeCache = _badges; return _badges;
 }
-var questBadgeCacheKey = null, questBadgeCache = 0;
-function questBadgeCount() {
-  var b = v8Badges();
-  if (questBadgeCacheKey === badgeCacheKey) return questBadgeCache;
-  questBadgeCacheKey = badgeCacheKey;
-  questBadgeCache = L.questList(S).filter(function (q) { return q.done && !q.claimed; }).length +
-    L.ACHIEVEMENTS.filter(function (a) {
-      return S.claimedAch.indexOf(a.id) < 0 && L.achValue(S, a.key) >= a.target; }).length +
-    b.orders + b.weekly + b.season + b.clue + b.challenge + b.guests;
-  return questBadgeCache;
+/* v12 — MỘT nguồn sự thật cho badge Nhiệm Vụ: đúng 8 nguồn badge đỏ
+   cũ (việc ngày, manh mối, thử thách, đơn làng, khách quý, tuần, mùa,
+   thành tựu) nhưng kèm CHỈ SỐ mục theo đúng danh sách UI vẽ, để số
+   trên nav/tab/tab con/pager và trang mở tới không bao giờ lệch nhau.
+   Chuyện làng/thư, quà Mochi, trò giỏ, kho báu, bộ sưu tầm/triển lãm
+   KHÔNG vào đây. Cache chung khóa với v8Badges; mọi claim xóa cache. */
+var questRewardsCache = null, questRewardsCacheKey = null;
+function dropBadgeCache() {
+  badgeCache = null; badgeCacheKey = '';
+  questRewardsCache = null; questRewardsCacheKey = null;
+}
+function rewardIndices(list, ready) {
+  var out = [];
+  list.forEach(function (x, i) { if (ready(x)) out.push(i); });
+  return out;
+}
+function questRewards() {
+  v8Badges();                       /* đặt badgeCacheKey của khung này */
+  if (questRewardsCache && questRewardsCacheKey === badgeCacheKey)
+    return questRewardsCache;
+  questRewardsCacheKey = badgeCacheKey;
+  var gs = guestSummary();
+  var normal = gs.list.filter(function (x) { return !x.repeat; });
+  var rep = gs.list.filter(function (x) { return x.repeat; })[0] || null;
+  function guestReady(x) { return !x.locked && !x.claimed && x.canClaim; }
+  var daily = rewardIndices(L.questList(S),
+    function (q) { return q.done && !q.claimed; });
+  var clue = L.clueInfo(S).done ? 1 : 0;
+  var ch = L.challengeInfo(S);
+  var challenge = ch && ch.done && !ch.claimed ? 1 : 0;
+  var orders = rewardIndices(V8().orders,
+    function (o) { return L.orderProgress(S, o).ready; });
+  var guests = rewardIndices(normal, guestReady);
+  var guestRepeat = rep && guestReady(rep) ? 1 : 0;
+  var weekly = rewardIndices(L.weeklyList(S),
+    function (x) { return x.done && !x.claimed; });
+  var season = rewardIndices(L.seasonList(S),
+    function (x) { return x.done && !x.claimed; });
+  var ach = rewardIndices(L.ACHIEVEMENTS, function (a) {
+    return S.claimedAch.indexOf(a.id) < 0 && L.achValue(S, a.key) >= a.target; });
+  var r = { daily:daily, clue:clue, challenge:challenge, tin:clue + challenge,
+    ngay:clue + challenge + daily.length,
+    orders:orders, guests:guests, guestRepeat:guestRepeat,
+    guestCount:guests.length + guestRepeat,
+    don:orders.length + guests.length + guestRepeat,
+    weekly:weekly, season:season, tuan:weekly.length + season.length,
+    ach:ach };
+  r.total = r.ngay + r.don + r.tuan + ach.length;
+  questRewardsCache = r; return r;
+}
+function questBadgeCount() { return questRewards().total; }
+/* Trang thưởng đầu + số thưởng ở trang trước/sau cho pager. */
+function rewardPage(indices, per) {
+  return indices.length ? Math.floor(indices[0] / per) : 0;
+}
+function pagerBadges(indices, page, per) {
+  return { before:indices.filter(function (i) { return Math.floor(i / per) < page; }).length,
+           after:indices.filter(function (i) { return Math.floor(i / per) > page; }).length };
+}
+function guestRewardPage(r) {
+  /* Dải khách lặp lại nằm trên cùng mọi trang: có thưởng lặp lại thì
+     mở trang 0, thưởng thẻ thường ở trang sau đã có số trên pager. */
+  return r.guestRepeat ? 0 : rewardPage(r.guests, 4);
+}
+/* Route chỉ chạy trong callback chạm, không bao giờ trong draw:
+   thưởng đầu theo thứ tự trái sang phải, đúng tab con/trang của nó. */
+function routeToday(r) {
+  if (r.tin) ui.todayPage = 0;
+  else if (r.daily.length) {
+    ui.todayPage = 1; ui.todayQuestPage = rewardPage(r.daily, 3);
+  }
+}
+function routeWeekly(r) {
+  if (r.weekly.length) { ui.weekTab = 'tuan'; ui.weekPage = rewardPage(r.weekly, 2); }
+  else if (r.season.length) { ui.weekTab = 'mua'; ui.weekPage = rewardPage(r.season, 1); }
+}
+function routeQuestTab(t) {
+  var r = questRewards();
+  ui.questTab = t;
+  if (t === 'ngay') routeToday(r);
+  else if (t === 'don' && r.orders.length) ui.orderPage = rewardPage(r.orders, 2);
+  else if (t === 'tuan') routeWeekly(r);
+  else if (t === 'thanhtuu' && r.ach.length) ui.achPage = rewardPage(r.ach, 4);
+  return r;
+}
+function openQuestsRouted() {
+  var r = questRewards();
+  if (!r.total) { goScreen('quests'); return; }   /* 0: giữ tab/trang cũ */
+  if (r.ngay) routeQuestTab('ngay');
+  else if (r.don) {
+    routeQuestTab('don');
+    goScreen('quests');
+    /* Chỉ khách quý: mở thẳng sổ đúng trang, không bắt tìm nút. */
+    if (!r.orders.length) openGuests(null, guestRewardPage(r));
+    return;
+  }
+  else if (r.tuan) routeQuestTab('tuan');
+  else routeQuestTab('thanhtuu');
+  goScreen('quests');
 }
 function rewardText(coins, shells, exp) {
   var out = [];
@@ -330,6 +420,7 @@ function rewardText(coins, shells, exp) {
 /* Một đường nhận thưởng duy nhất: tiếng đúng hệ, hạt, popup lên cấp
    xếp hàng sau, lưu ngay — mọi nút Nhận của v8 đi qua đây. */
 function claimFeedback(r, sound, label) {
+  dropBadgeCache();                 /* số mục/tab/pager/nav đúng ngay */
   SND.play(sound || 'claim');
   burst(W / 2, 560, 'spark', 24);
   toast((label ? label + ' · ' : '') + rewardText(r.coins, r.shells, r.exp));
@@ -1007,6 +1098,24 @@ function modalSheet(x, y, w, h, title, sub, icon, o) {
   divider(x + UI.pad, y + 104, w - UI.pad * 2);
   return y + 120;
 }
+/* v12: pill đỏ viền sáng, 2 chữ số vừa (thành tựu tới 34, tổng 60),
+   0 không vẽ. Tâm bị kẹp trong màn để tab mép phải không tràn. */
+function rewardBadge(cx, cy, n) {
+  if (!n) return;
+  var s = '' + n, w = s.length > 1 ? 48 : 34;
+  cx = L.clamp(cx, w / 2 + 2, W - w / 2 - 2);
+  c.fillStyle = '#d63a2e'; A.rr(c, cx - w / 2, cy - 16, w, 32, 16); c.fill();
+  A.pxFrame(c, cx - w / 2, cy - 16, w, 32, 16, '#fff3d9', 3);
+  txt(s, cx, cy + 1, 20, '#ffffff', 'center', 900);
+}
+/* Mục nhận được: viền đỏ quanh thẻ + chấm ! góc trên phải. Chưa
+   xong/đã nhận không bao giờ gọi hàm này. */
+function rewardMark(x, y, w, h) {
+  A.pxFrame(c, x + 2, y + 2, w - 4, h - 4, UI.radius, '#d63a2e', 4);
+  A.circ(c, x + w - 8, y + 8, 17, '#d63a2e');
+  A.pxEllipse(c, x + w - 8, y + 8, 17, 17, '#fff3d9', true);
+  txt('!', x + w - 8, y + 9, 20, '#ffffff', 'center', 900);
+}
 function tabs(items, current, y, cb, o) {
   o = o || {};
   var x0 = o.x === undefined ? UI.margin : o.x;
@@ -1039,7 +1148,7 @@ function tabs(items, current, y, cb, o) {
   }
   var extra = (totalW - gap * (items.length - 1) -
     chosen.needs.reduce(function (a, b) { return a + b; }, 0)) / items.length;
-  var x = x0;
+  var x = x0, cells = [];
   items.forEach(function (it, i) {
     var on = it[0] === current;
     var w = i === items.length - 1 ? x0 + totalW - x : snap2(chosen.needs[i] + extra);
@@ -1050,7 +1159,12 @@ function tabs(items, current, y, cb, o) {
           ? (it[2].indexOf('/') >= 0 ? it[2] : 'icons/' + it[2]) : null,
         iconSize:44 });
     if (o.labelPrefix) b.label = o.labelPrefix + it[0];
+    cells.push({ id:it[0], x:x, w:w });
     x += w + gap;
+  });
+  /* Badge vẽ SAU vòng tab để tab kế không che mất số. */
+  if (o.badges) cells.forEach(function (cell) {
+    rewardBadge(cell.x + cell.w - 12, y + 4, o.badges[cell.id] || 0);
   });
   return y + h;
 }
@@ -1067,6 +1181,10 @@ function pager(page, pages, y, cb, o) {
   btn(x + w - 168, y, 168, UI.pagerH, 'Sau', function () { cb(Math.min(pages - 1, page + 1)); },
     { color:'#ffffff', textColor:TEAL_D, disabled:page >= pages - 1,
       reason:'Đang ở trang cuối rồi', size:UI.body, icon:'icons/arrow-right', iconSize:34 });
+  if (o.badges) {
+    rewardBadge(x + 16, y + 4, o.badges.before || 0);
+    rewardBadge(x + w - 16, y + 4, o.badges.after || 0);
+  }
   return y + UI.pagerH;
 }
 function pageSlice(list, page, per) {
@@ -1195,8 +1313,7 @@ function drawNav() {
     }
     if (n[0] === 'quests' || n[0] === 'collection') {
       var ready = n[0] === 'quests' ? questBadgeCount() : v8Badges().sets;
-      if (ready) { A.circ(c, x + w - 20, NAV_Y + 26, 16, '#c94f43');
-        txt('' + ready, x + w - 20, NAV_Y + 27, 19, '#fff', 'center', 900); }
+      if (ready) rewardBadge(x + w - 20, NAV_Y + 26, ready);
       else if (n[0] === 'quests' && v8Badges().guestReady) {
         A.circ(c, x + w - 20, NAV_Y + 26, 9, '#d2a03c');   /* chấm nhỏ: có cá góp sổ */
       }
@@ -1204,7 +1321,10 @@ function drawNav() {
     buttons.push({ x:x, y:NAV_Y, w:w, h:H - NAV_Y, label:n[2], o:{},
       cb:(function (id) { return function () {
         if (id !== 'fish' && !fishingFree()) return;
-        goScreen(id); SND.play('page');
+        /* Nhiệm Vụ có thưởng: tới thẳng tab/trang thưởng đầu, kể cả
+           đang đứng ở Thống kê bấm lại. 0 thưởng giữ nguyên chỗ cũ. */
+        if (id === 'quests') openQuestsRouted(); else goScreen(id);
+        SND.play('page');
       }; })(n[0]) });
   });
 }
@@ -1544,7 +1664,7 @@ function drawFishScreen() {
   drawSeasonLayer(e);
   /* cá giằng co + dây + phao vẽ trong art.js theo v.fightFish (một hệ nối dây) */
   /* chạm mèo */
-  if (v._catPos) buttons.push({ x:v._catPos.x - 62, y:v._catPos.y - 80, w:130, h:170, label:'Vuốt mèo', o:{},
+  if (v._catPos) buttons.push({ x:v._catPos.x - 84, y:v._catPos.y - 80, w:160, h:170, label:'Vuốt mèo', o:{},
     cb: function () {
       if (fishing.phase !== 'idle' && fishing.phase !== 'waiting') return;
       var gained = L.petCat(S, Date.now());
@@ -1555,12 +1675,14 @@ function drawFishScreen() {
     } });
   /* Quà Mochi: hộp quà thật cạnh mèo khi tới ngày, chạm là nhận */
   if (v._catPos && fishing.phase === 'idle' && L.catGiftInfo(S, Date.now()).ready) {
-    var gx = Math.max(62, v._catPos.x - 92), gy = v._catPos.y + 38;
-    A.pxEllipse(c, gx, gy + 34, 52, 12, 'rgba(10,30,40,.35)');
-    A.drawImg(c, 'v8/icons/mochi-gift', gx, gy, 84, 84, { shadow:true });
+    /* v12: hộp quà nép mép trái cầu, không đè lên Mochi nữa; nút quà
+       đẩy sau nút mèo nên vùng chồng nhau quà luôn thắng. */
+    var gx = 36, gy = v._catPos.y + 38;
+    A.pxEllipse(c, gx, gy + 30, 44, 10, 'rgba(10,30,40,.35)');
+    A.drawImg(c, 'v8/icons/mochi-gift', gx, gy, 72, 72, { shadow:true });
     c.fillStyle = '#c94f43'; A.rr(c, gx - 34, gy - 72, 68, 30, 10); c.fill();
     txt('Quà', gx, gy - 56, 19, '#ffffff', 'center', 900);
-    buttons.push({ x:gx - 56, y:gy - 84, w:112, h:140, label:'Nhận quà của Mochi', o:{},
+    buttons.push({ x:0, y:gy - 84, w:76, h:140, label:'Nhận quà của Mochi', o:{},
       cb: function () {
         var r = L.claimCatGift(S, Date.now(), Math.random);
         if (!r.ok) { SND.play('denied'); toast(r.why); return; }
@@ -1806,20 +1928,24 @@ function drawFishControls(e) {
   if (fishing.phase === 'fight' && fishing.fight) { drawFightGauge(fishing.fight, y); return; }
   if (fishing.phase !== 'power') {
     card(UI.margin, y + 12, contentW(), 84);
-    c.fillStyle = 'rgba(122,90,54,.20)'; R(292, y + 26, 2, 56); R(484, y + 26, 2, 56);
-    chip(UI.margin, y + 12, 272, rod.name.replace('Sợi Thủy Tinh', 'Thủy Tinh'),
+    /* v12: chia lại đúng thẻ 20..700 — cần 254, mồi 214, giỏ 208.
+       Đo PF v10: Cần Ánh Trăng 175<184, Cơm Nguội 132<144, Không lưới
+       129<138 nên mọi tên một dòng, không cắt/thu nhỏ chữ (cột mồi cũ
+       120px làm Cơm Nguội rớt 2 dòng đè Còn 16 trên máy thật). */
+    c.fillStyle = 'rgba(122,90,54,.20)'; R(274, y + 26, 2, 56); R(490, y + 26, 2, 56);
+    chip(UI.margin, y + 12, 254, rod.name.replace('Sợi Thủy Tinh', 'Thủy Tinh'),
       'Lực x' + L.gear(S).power.toFixed(2).replace('.', ','), 'items/rod-' + rod.id);
-    buttons.push({ x:UI.margin, y:y + 12, w:272, h:84, label:'Đổi cần', o:{}, cb:function () {
+    buttons.push({ x:UI.margin, y:y + 12, w:254, h:84, label:'Đổi cần', o:{}, cb:function () {
       if (fishing.phase !== 'idle') { toast('Thu cần đã rồi đổi nhé'); return; }
       ui.shopTab = 'can'; goScreen('shop'); SND.play('page');
     } });
-    chip(294, y + 12, 190, bait.id === 'gia' ? 'Mồi Giả' : bait.name.replace(/^Mồi /, ''),
-      bait.pack ? 'Còn ' + (S.baits[bait.id] || 0) : 'Miễn phí', 'items/bait-' + bait.id);
-    buttons.push({ x:294, y:y + 12, w:190, h:84, label:'Đổi mồi', o:{}, cb:cycleBait });
-    chip(486, y + 12, 214, 'Giỏ ' + S.basket.length + '/' + L.basketCap(S.upgrades.basket),
+    chip(276, y + 12, 214, bait.id === 'gia' ? 'Mồi Giả' : bait.name.replace(/^Mồi /, ''),
+      bait.pack ? 'Còn ' + fmtBox(S.baits[bait.id] || 0) : 'Miễn phí', 'items/bait-' + bait.id);
+    buttons.push({ x:276, y:y + 12, w:214, h:84, label:'Đổi mồi', o:{}, cb:cycleBait });
+    chip(492, y + 12, 208, 'Giỏ ' + S.basket.length + '/' + L.basketCap(S.upgrades.basket),
       S.nets[S.loc] ? 'Lưới ' + S.nets[S.loc].fish.length + ' cá' : 'Không lưới',
       S.nets[S.loc] ? 'icons/net' : 'icons/nav-basket');
-    buttons.push({ x:486, y:y + 12, w:214, h:84, label:'Lưới', o:{}, cb:netQuickAction });
+    buttons.push({ x:492, y:y + 12, w:208, h:84, label:'Lưới', o:{}, cb:netQuickAction });
   }
 
   if (fishing.phase === 'power') {
@@ -2289,7 +2415,7 @@ function drawExhibition() {
   if (info.canClaim && info.reward) {
     var b = btn(90, by, 540, 76, 'Nhận thưởng triển lãm', function () {
       var r = L.claimExhibition(S, Date.now());
-      if (r.ok) { dropRecordCache();
+      if (r.ok) { dropRecordCache(); dropBadgeCache();
         SND.play('exhibition', { tier: Math.min(3, r.tier) });
         burst(W / 2, by, 'spark', 30);
         toast(r.tierInfo.name + ' · ' + rewardText(r.coins, r.shells, r.exp));
@@ -2831,12 +2957,20 @@ function goalRow(y, h, iconPath, text, progress, target, progressText, reward, d
       reason:claimed ? 'Thưởng này nhận rồi' : 'Chưa xong: ' + text,
       icon:done && !claimed ? 'icons/gift' : claimed ? 'icons/check' : 'icons/clock', iconSize:40 });
   if (label) b.label = label;
+  if (done && !claimed) rewardMark(UI.margin, y, contentW(), h);
   return b;
 }
 function drawToday(y0) {
+  var rw = questRewards();
   tabs([['tin','Tin hôm nay'],['viec','Việc hôm nay']], ui.todayPage ? 'viec' : 'tin', y0,
-    function (t) { ui.todayPage = t === 'viec' ? 1 : 0; SND.play('tap'); },
-    { h:56, noIcons:true, oneRow:true });
+    function (t) {
+      ui.todayPage = t === 'viec' ? 1 : 0;
+      var r = questRewards();
+      if (t === 'viec' && r.daily.length) ui.todayQuestPage = rewardPage(r.daily, 3);
+      SND.play('tap');
+    },
+    { h:56, noIcons:true, oneRow:true,
+      badges:{ tin:rw.tin, viec:rw.daily.length } });
   y0 += 72;
   if (ui.todayPage) {
     var readyQ = L.questList(S).filter(function (q) { return q.done && !q.claimed; });
@@ -2845,6 +2979,7 @@ function drawToday(y0) {
       btn(396, y0, 304, 56, 'Nhận hết ' + readyQ.length + ' thưởng', function () {
         var lv = S.level, coins = 0;
         readyQ.forEach(function (q) { if (L.claimQuest(S, q.q.id)) coins += q.q.coins; });
+        dropBadgeCache();
         checkLevel(lv); SND.play('claim'); burst(W / 2, y0 + 160, 'spark', 26);
         toast('Nhận hết: +' + fmt(coins) + ' xu'); save(true);
       }, { color:'#2ecc8f', size:UI.caption, icon:'icons/gift', iconSize:40 });
@@ -2856,13 +2991,14 @@ function drawToday(y0) {
         it.q.text, it.progress, it.q.target, fmt(it.progress) + '/' + fmt(it.q.target),
         rewardText(it.q.coins, 0, it.q.exp), it.done, it.claimed, function () {
           var lv = S.level;
-          if (L.claimQuest(S, it.q.id)) { checkLevel(lv); SND.play('claim');
+          if (L.claimQuest(S, it.q.id)) { dropBadgeCache(); checkLevel(lv); SND.play('claim');
             burst(600, y0 + 140 + i * 168, 'spark', 16);
             toast('+' + fmt(it.q.coins) + ' xu, +' + it.q.exp + ' EXP'); }
           save();
         });
     });
-    pager(qpg.page, qpg.pages, UI.pagerY, function (p) { ui.todayQuestPage = p; });
+    pager(qpg.page, qpg.pages, UI.pagerY, function (p) { ui.todayQuestPage = p; },
+      { badges:pagerBadges(rw.daily, qpg.page, 3) });
     return;
   }
   /* Manh mối cá quý */
@@ -2886,7 +3022,11 @@ function drawToday(y0) {
     textIn(ci.done ? 'Bắt được rồi! Nhận thưởng nào'
         : ci.conditionNow ? 'Đúng lúc rồi — dễ ra gấp 3!'
         : 'Câu tay đúng lúc dễ ra gấp 3',
-      188, y0 + 164, UI.caption, ci.done || ci.conditionNow ? '#0a6e61' : MUTED, 'left', 354, 700);
+      /* v12 QA: câu xong manh mối dài 365px, cột cũ 354 làm nó rớt
+         2 dòng đè dòng nơi/thưởng; nút Nhận nằm trên nên dòng này
+         được rộng hơn, hai câu còn lại vốn vừa 354. */
+      188, y0 + 164, UI.caption, ci.done || ci.conditionNow ? '#0a6e61' : MUTED,
+      'left', ci.done ? 380 : 354, 700);
     textIn(rewardText(ci.clue.coins, ci.clue.shells, ci.clue.exp).replace('vỏ sò','sò'),
       188, y0 + 200, UI.caption, '#8a5f08', 'left', 336, 700);
     if (ci.done) {
@@ -2909,6 +3049,7 @@ function drawToday(y0) {
       rr.label = 'Đổi manh mối';
     }
   }
+  if (ci.done) rewardMark(UI.margin, y0, contentW(), 224);
   /* Thử thách cá nhân */
   var ch = L.challengeInfo(S), cy = y0 + 248;
   if (ch) {
@@ -2928,7 +3069,12 @@ function drawToday(y0) {
   var qs = L.questList(S), doneQ = qs.filter(function (q) { return q.done; }).length;
   infoRow(UI.margin, y0 + 540, contentW(), 116, 'nav-quests', 'Việc hôm nay',
     doneQ + '/' + qs.length + ' việc đã xong', null, { titleSize:UI.label });
-  btn(476, y0 + 564, 204, 68, 'Xem việc', function () { ui.todayPage = 1; SND.play('tap'); },
+  btn(476, y0 + 564, 204, 68, 'Xem việc', function () {
+    ui.todayPage = 1;
+    var r = questRewards();
+    if (r.daily.length) ui.todayQuestPage = rewardPage(r.daily, 3);
+    SND.play('tap');
+  },
     { size:UI.body });
 }
 function drawOrders(y0) {
@@ -2945,18 +3091,18 @@ function drawOrders(y0) {
   textIn(rerolls + ' lượt đổi', 340, y0 + 99, UI.caption, MUTED, 'left', 144, 700);
   /* Cửa vào Sổ Khách Quý ngay cạnh bảng đơn (vỏ sò đã có trên HUD):
      số trang đã xong + chấm đỏ khi có thưởng, chấm vàng khi có cá góp. */
-  var gs9 = guestSummary();
+  var gs9 = guestSummary(), rw = questRewards();
   var gb9 = btn(500, y0 + 14, 184, 88, 'Khách Quý', function () {
-    SND.play('paper'); openGuests();
+    SND.play('paper');
+    var r = questRewards();
+    openGuests(null, r.guestCount ? guestRewardPage(r) : 0);
   }, { color:'#e09a12', size:24, icon:'v8/icons/legendary-fish', iconSize:56,
        sub: gs9.claimable ? 'Có thưởng!'
          : gs9.repeat ? 'Khách đang ghé'
          : 'Sổ ' + gs9.claimed + '/8' });
   gb9.label = 'Sổ Khách Quý';
-  if (gs9.claimable) {
-    A.circ(c, 682, y0 + 14, 17, '#e83a3a');
-    txt('' + gs9.claimable, 682, y0 + 15, 19, '#fff', 'center', 900);
-  } else if (gs9.readySlots) A.circ(c, 682, y0 + 14, 11, '#f2b52e');
+  if (rw.guestCount) rewardBadge(682, y0 + 14, rw.guestCount);
+  else if (gs9.readySlots) A.circ(c, 682, y0 + 14, 11, '#f2b52e');
   var orders = v.orders, opg = pageSlice(orders, ui.orderPage, 2); ui.orderPage = opg.page;
   opg.items.forEach(function (o, ii) {
     var i = opg.start + ii, y = y0 + 124 + ii * 336, pr = L.orderProgress(S, o);
@@ -2986,6 +3132,7 @@ function drawOrders(y0) {
       if (!r.ok) { SND.play('denied'); toast(r.why); return; }
       dropRecordCache();
       if (r.repLevelUp) {
+        dropBadgeCache();
         SND.play('reputation');
         modal = { type:'reputation', rep:r.reputation, order:r, at:T };
         if (r.levelUps) levelUpToast();
@@ -3006,17 +3153,26 @@ function drawOrders(y0) {
       save();
     }, { color:'#ffffff', textColor:TEAL_D, size:19 });
     rb.label = 'Đổi đơn ' + (i + 1);
+    if (pr.ready) rewardMark(UI.margin, y, contentW(), 320);
   });
   if (orders.length < 4 && opg.pages <= 1)
     textIn('Cấp 4 mở ô đơn thứ tư', W / 2, y0 + 132 + orders.length * 336 + 24,
       UI.caption, '#40544e', 'center', 640, 700);
-  pager(opg.page, opg.pages, UI.pagerY, function (p) { ui.orderPage = p; });
+  pager(opg.page, opg.pages, UI.pagerY, function (p) { ui.orderPage = p; },
+    { badges:pagerBadges(rw.orders, opg.page, 2) });
 }
 function drawWeeklySeason(y0) {
   var v = V8(), w = v.weekly;
+  var rw = questRewards();
   tabs([['tuan','Tuần lễ'],['mua','Mùa bờ nước']], ui.weekTab, y0,
-    function (t) { ui.weekTab = t; ui.weekPage = 0; SND.play('tap'); },
-    { h:56, noIcons:true, oneRow:true });
+    function (t) {
+      ui.weekTab = t;
+      var r = questRewards();
+      ui.weekPage = t === 'mua' ? rewardPage(r.season, 1) : rewardPage(r.weekly, 2);
+      SND.play('tap');
+    },
+    { h:56, noIcons:true, oneRow:true,
+      badges:{ tuan:rw.weekly.length, mua:rw.season.length } });
   var metricIcon = { featuredFish:'v8/icons/weekly', catch:'fish', cast:'nav-fish', rare:'golden-fish',
     clue:'v8/icons/clue', orders:'v8/icons/order-scroll', sell:'coin-pouch', coins:'coin',
     craft:'v8/icons/workshop', pet:'cat', feed:'food-bowl', tank:'nav-tank', net:'net',
@@ -3061,7 +3217,8 @@ function drawWeeklySeason(y0) {
           if (r.ok) claimFeedback(r, 'seasonDone', se.name);
         }, 'Nhận mùa ' + it.goal.id);
     });
-    pager(spg.page, spg.pages, UI.pagerY, function (p) { ui.weekPage = p; });
+    pager(spg.page, spg.pages, UI.pagerY, function (p) { ui.weekPage = p; },
+      { badges:pagerBadges(rw.season, spg.page, 1) });
     return;
   }
   card(UI.margin, y, contentW(), 240, '#fff6df');
@@ -3092,7 +3249,8 @@ function drawWeeklySeason(y0) {
         if (r.ok) claimFeedback(r, 'weeklyDone', 'Tuần lễ');
       }, 'Nhận tuần ' + it.goal.id);
   });
-  pager(wpg.page, wpg.pages, UI.pagerY, function (p) { ui.weekPage = p; });
+  pager(wpg.page, wpg.pages, UI.pagerY, function (p) { ui.weekPage = p; },
+    { badges:pagerBadges(rw.weekly, wpg.page, 2) });
 }
 
 /* ---------------- Nhiệm vụ / thành tựu / thống kê ---------------- */
@@ -3110,9 +3268,13 @@ function drawQuests() {
     A.circ(c, 684, UI.headerY + 8, 17, '#e83a3a');
     txt('' + L.unreadLetters(S), 684, UI.headerY + 8, UI.caption, '#fff', 'center', 900);
   }
+  var rw = questRewards();
   tabs([['ngay','Hôm nay','calendar'],['don','Đơn làng','v8/icons/order-scroll'],
         ['tuan','Tuần','v8/icons/weekly'],['thanhtuu','Thành tựu','trophy'],['thongke','Thống kê','stats']],
-    ui.questTab, UI.tabsY, function (t) { ui.questTab = t; ui.weekPage = 0; SND.play('tap'); });
+    ui.questTab, UI.tabsY, function (t) {
+      ui.weekPage = 0; routeQuestTab(t); SND.play('tap');
+    }, { badges:{ ngay:rw.ngay, don:rw.don, tuan:rw.tuan,
+                  thanhtuu:rw.ach.length } });
   var y0 = UI.contentY;
   if (ui.questTab === 'ngay') drawToday(y0);
   else if (ui.questTab === 'don') drawOrders(y0);
@@ -3125,6 +3287,7 @@ function drawQuests() {
       btn(396, y0, 304, 56, 'Nhận hết ' + readyA.length + ' thưởng', function () {
         var coins = 0, shells = 0;
         readyA.forEach(function (a) { if (L.claimAch(S, a.id)) { coins += a.coins; shells += a.shells || 0; } });
+        dropBadgeCache();
         SND.play('claim'); burst(W / 2, y0 + 120, 'spark', 26);
         toast('Nhận hết: ' + rewardText(coins, shells, 0)); save(true);
       }, { color:'#f2b52e', textColor:'#6b4a05', size: 22, icon:'icons/gift', iconSize:44 });
@@ -3133,7 +3296,7 @@ function drawQuests() {
     pg.items.forEach(function (a, i) {
       var y = y0 + 64 + i * 180, v = L.achValue(S, a.key);
       var done = v >= a.target, claimed = S.claimedAch.indexOf(a.id) >= 0;
-      card(UI.margin, y, contentW(), 168, claimed ? '#fff6df' : '#ffffff');
+      card(UI.margin, y, contentW(), 168, claimed ? '#fff6df' : done ? '#dff6e8' : '#ffffff');
       var aIcon = { gold:'golden-fish', rain:'rainbow-fish', leg:'v8/icons/legendary-fish', tank5:'nav-tank',
         breed:'v8/icons/fish-gen', cat:'cat', rich:'coin-pouch', o10:'v8/icons/order-scroll',
         o60:'v8/icons/order-crate', rep55:'v8/icons/reputation', set4:'v8/icons/set-album',
@@ -3152,12 +3315,14 @@ function drawQuests() {
       bar(128, y + 136, 196, 14, v / a.target, done ? '#f2b52e' : '#3fa9f5');
       textIn(fmt(Math.min(v, a.target)) + '/' + fmt(a.target), 340, y + 143, UI.caption, MUTED, 'left', 180, 800);
       btn(536, y + 48, 160, 72, claimed ? 'Đã nhận' : done ? 'Nhận' : 'Đang làm', function () {
-        if (L.claimAch(S, a.id)) { SND.play('claim'); burst(600, y + 70, 'spark', 18); toast(a.name + ' · ' + rewardText(a.coins, a.shells || 0, 0)); }
+        if (L.claimAch(S, a.id)) { dropBadgeCache(); SND.play('claim'); burst(600, y + 70, 'spark', 18); toast(a.name + ' · ' + rewardText(a.coins, a.shells || 0, 0)); }
         save();
       }, { color: done && !claimed ? '#f2b52e' : '#ffffff',
            textColor: done && !claimed ? '#6b4a05' : MUTED, size: 23, disabled: !done || claimed, reason: claimed ? 'Thành tựu này nhận rồi' : 'Chưa xong: ' + a.text, icon: done && !claimed ? 'icons/gift' : claimed ? 'icons/check' : null, iconSize:46 });
+      if (done && !claimed) rewardMark(UI.margin, y, contentW(), 168);
     });
-    pager(pg.page, pg.pages, UI.pagerY, function (p) { ui.achPage = p; });
+    pager(pg.page, pg.pages, UI.pagerY, function (p) { ui.achPage = p; },
+      { badges:pagerBadges(rw.ach, pg.page, 4) });
   } else {
     var st = S.stats, mins = Math.floor(S.playSeconds / 60);
     var rows = [
@@ -3265,7 +3430,9 @@ function drawProfile() {
         owned ? TEAL_D : MUTED, 'left', 900);
     });
     var kb = btn(160, y + 592, 400, 72, 'Mở Sổ Khách Quý', function () {
-      SND.play('paper'); openGuests();
+      SND.play('paper');
+      var r = questRewards();
+      openGuests(null, r.guestCount ? guestRewardPage(r) : 0);
     }, { size:UI.body });
     kb.label = 'Kỷ vật khách quý trong hồ sơ';
     return;
@@ -5314,8 +5481,7 @@ function drawGuestList(m, gs) {
     txt('KHÁCH QUÝ ĐANG GHÉ', 148, by + 24, 18, '#0a6e61', 'left', 900);
     textIn(rep.name + ' · ' + rep.doneSlots + '/3 ô', 148, by + 56, 25, INK, 'left', 420, 900);
     A.icon(c, 'arrow-right', W - 84, by + 43, 42);
-    if (rep.canClaim) { A.circ(c, W - 62, by + 12, 15, '#e83a3a');
-      txt('!', W - 62, by + 13, 19, '#fff', 'center', 900); }
+    if (rep.canClaim && !rep.locked && !rep.claimed) rewardMark(48, by, W - 96, 86);
     buttons.push({ x:48, y:by, w:W - 96, h:86, label:'Mở đơn quý lặp lại', o:{},
       cb: function () { m.id = rep.id; SND.play('paper'); } });
   } else if (gs.claimed >= 8) {
@@ -5357,8 +5523,10 @@ function drawGuestList(m, gs) {
     buttons.push({ x:cx, y:cy, w:cw, h:ch, o:{},
       label:'Khách quý ' + guestShort(x.client) + ': ' + x.name,
       cb:(function (id) { return function () { m.id = id; SND.play('paper'); }; })(x.id) });
+    if (x.canClaim && !x.locked && !x.claimed) rewardMark(cx, cy, cw, ch);
   });
-  pager(gpg.page, gpg.pages, 1036, function (p) { m.page = p; SND.play('paper'); }, { x:48, w:W - 96 });
+  pager(gpg.page, gpg.pages, 1036, function (p) { m.page = p; SND.play('paper'); },
+    { x:48, w:W - 96, badges:pagerBadges(questRewards().guests, gpg.page, 4) });
   txt('Chạm một trang để xem chuyện và các ô cần gom',
     W / 2, 1140, UI.caption, MUTED, 'center', 700);
 }
@@ -5605,7 +5773,10 @@ function drawGuestReward(m) {
       : 'Trang này được đóng dấu vàng trong sổ.',
     W / 2, extra ? 826 : 760, 500, 21, MUTED, 'center', 28, 700);
   var b = btn(170, 872, 380, 72, r.next ? 'Xem khách đang ghé' : 'Về cả sổ', function () {
-    m.reward = null; m.id = r.next ? r.next.id : null; SND.play('paper');
+    m.reward = null; m.id = r.next ? r.next.id : null;
+    if (!r.next) { var rw = questRewards();
+      if (rw.guestCount) m.page = guestRewardPage(rw); }
+    SND.play('paper');
   }, { size:26, icon:'v8/icons/set-album', iconSize:58 });
   b.label = 'Đóng thưởng khách quý';
 }
@@ -5663,8 +5834,11 @@ function villageAction(a) {
   }
   modal = null; SND.play('page');
   if (a.kind === 'tank') { ui.tankTab = a.tab || 'be'; goScreen('tank'); }
-  else if (a.kind === 'season') { ui.questTab = 'tuan'; ui.weekTab = 'mua'; goScreen('quests'); }
-  else if (a.kind === 'quests') { ui.questTab = a.tab || 'ngay'; goScreen('quests'); }
+  else if (a.kind === 'season') {
+    ui.questTab = 'tuan'; ui.weekTab = 'mua';
+    ui.weekPage = rewardPage(questRewards().season, 1); goScreen('quests');
+  }
+  else if (a.kind === 'quests') { routeQuestTab(a.tab || 'ngay'); goScreen('quests'); }
   else if (a.kind === 'basket') goScreen('basket');
   else goScreen('fish');
 }
@@ -7085,7 +7259,7 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled, pressed:!!b.pressed }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v11', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v12', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
@@ -7131,7 +7305,8 @@ window.__game = {
   nextGoal: nextGoal, goScreen: goScreen, guide: guideStep,
   guests: { list:cachedGuests, summary:guestSummary, open:openGuests, drop:dropGuestCache },
   guideFlags: function () { return Object.assign({}, guideFlags); }, cacheStats: A.cacheStats,
-  v8ui: { badges:v8Badges, questBadgeCount:questBadgeCount, ensureAll:ensureAll,
+  v8ui: { badges:v8Badges, questBadgeCount:questBadgeCount, rewards:questRewards,
+    dropBadges:dropBadgeCache, ensureAll:ensureAll,
     syncScene:syncScene, records:cachedRecords, ui:function () { return ui; } },
   app2: { basketEntries:basketEntries, commonBasketEntries:commonBasketEntries,
     fishProtection:fishProtection, profileRecords:profileRecords, calendarInfo:calendarInfo,
