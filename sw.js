@@ -24,8 +24,8 @@
    Khi lên version mới: đổi VERSION + ASSET_Q ở đây cùng lúc với
    update.js/index.html/version.json, chạy pwa-precache.js --write
    (thư mục cau-ca-chill-tests) để làm mới danh sách ảnh. */
-var VERSION = 'v12';
-var ASSET_Q = '?v=12';                 /* đúng query art.js/index.html đang dùng */
+var VERSION = 'v13';
+var ASSET_Q = '?v=13';                 /* đúng query art.js/index.html đang dùng */
 var CACHE = 'cau-ca-chill-' + VERSION;
 var NET_TIMEOUT_MS = 4000;            /* mạng treo lâu hơn thì chơi bản trong máy */
 var SHELL = ['index.html', 'manifest.webmanifest',
@@ -317,6 +317,33 @@ var ASSETS = [
   'assets-v11/actors/char-rise.png', 'assets-v11/actors/char-sad.png', 'assets-v11/actors/char-sit-breathe-1.png',
   'assets-v11/actors/char-sit-breathe-2.png', 'assets-v11/actors/char-sit-breathe-3.png', 'assets-v11/actors/char-snapped.png',
   'assets-v11/actors/char-win-1.png', 'assets-v11/actors/char-win-2.png', 'assets-v11/actors/char-yanked-1.png',
-  'assets-v11/actors/char-yanked-2.png', 'assets-v11/actors/stool.png'
+  'assets-v11/actors/char-yanked-2.png', 'assets-v11/actors/stool.png', 'assets-v13/monsters/cu-tre-con.png',
+  'assets-v13/monsters/cu-tre.png', 'assets-v13/monsters/nguyet-long-con.png', 'assets-v13/monsters/nguyet-long.png',
+  'assets-v13/monsters/ong-kinh-con.png', 'assets-v13/monsters/ong-kinh.png', 'assets-v13/monsters/sen-ma-con.png',
+  'assets-v13/monsters/sen-ma.png', 'assets-v13/monsters/thuong-luong-con.png', 'assets-v13/monsters/thuong-luong.png',
+  'assets-v13/monsters/thuy-quai-song-con.png', 'assets-v13/monsters/thuy-quai-song.png', 'assets-v13/npcs/anh-tu.png',
+  'assets-v13/npcs/ba-ngoai.png', 'assets-v13/npcs/be-sen.png', 'assets-v13/npcs/chi-may.png',
+  'assets-v13/npcs/chu-ut.png', 'assets-v13/npcs/co-hai.png', 'assets-v13/npcs/ong-ba.png',
+  'assets-v13/npcs/ong-hai.png', 'assets-v13/cups/cu-tre-cup.png', 'assets-v13/cups/nguyet-long-cup.png',
+  'assets-v13/cups/ong-kinh-cup.png', 'assets-v13/cups/sen-ma-cup.png', 'assets-v13/cups/thuong-luong-cup.png',
+  'assets-v13/cups/thuy-quai-song-cup.png', 'assets-v13/floats/phao-do.png', 'assets-v13/floats/phao-go.png',
+  'assets-v13/floats/phao-sen.png', 'assets-v13/floats/phao-trang.png', 'assets-v13/icons/khan-do.png',
+  'assets-v13/icons/khan-xanh.png', 'assets-v13/icons/moc-chuan.png', 'assets-v13/icons/ngoai-hinh.png',
+  'assets-v13/icons/o-ca.png', 'assets-v13/icons/thuy-quai.png', 'assets-v13/icons/vong-chuong.png',
+  'assets-v13/cosmetics/preview-ao-do.png', 'assets-v13/cosmetics/preview-ao-hong.png', 'assets-v13/cosmetics/preview-ao-teal.png',
+  'assets-v13/cosmetics/preview-ao-tim.png', 'assets-v13/cosmetics/preview-ao-vang.png', 'assets-v13/cosmetics/preview-mu-do.png',
+  'assets-v13/cosmetics/preview-mu-rom.png', 'assets-v13/cosmetics/preview-mu-tim.png', 'assets-v13/cosmetics/preview-mu-xanh.png',
+  'assets-v13/cosmetics/masks/char-balance-1.png', 'assets-v13/cosmetics/masks/char-balance-2.png', 'assets-v13/cosmetics/masks/char-cast-back.png',
+  'assets-v13/cosmetics/masks/char-cast-release.png', 'assets-v13/cosmetics/masks/char-cast-swing.png', 'assets-v13/cosmetics/masks/char-danger-1.png',
+  'assets-v13/cosmetics/masks/char-danger-2.png', 'assets-v13/cosmetics/masks/char-hook.png', 'assets-v13/cosmetics/masks/char-pull-hard-1.png',
+  'assets-v13/cosmetics/masks/char-pull-hard-2.png', 'assets-v13/cosmetics/masks/char-pull-light-1.png', 'assets-v13/cosmetics/masks/char-pull-light-2.png',
+  'assets-v13/cosmetics/masks/char-ready.png', 'assets-v13/cosmetics/masks/char-rise.png', 'assets-v13/cosmetics/masks/char-sad.png',
+  'assets-v13/cosmetics/masks/char-sit-breathe-1.png', 'assets-v13/cosmetics/masks/char-sit-breathe-2.png', 'assets-v13/cosmetics/masks/char-sit-breathe-3.png',
+  'assets-v13/cosmetics/masks/char-snapped.png', 'assets-v13/cosmetics/masks/char-win-1.png', 'assets-v13/cosmetics/masks/char-win-2.png',
+  'assets-v13/cosmetics/masks/char-yanked-1.png', 'assets-v13/cosmetics/masks/char-yanked-2.png', 'assets-v13/cat/khan-do-happy.png',
+  'assets-v13/cat/khan-do-idle.png', 'assets-v13/cat/khan-do-startled.png', 'assets-v13/cat/khan-do-watch.png',
+  'assets-v13/cat/khan-xanh-happy.png', 'assets-v13/cat/khan-xanh-idle.png', 'assets-v13/cat/khan-xanh-startled.png',
+  'assets-v13/cat/khan-xanh-watch.png', 'assets-v13/cat/vong-chuong-happy.png', 'assets-v13/cat/vong-chuong-idle.png',
+  'assets-v13/cat/vong-chuong-startled.png', 'assets-v13/cat/vong-chuong-watch.png'
 ];
 /* PRECACHE:END */

@@ -367,7 +367,7 @@ function newState(now) {
              ordersDone:0, setsDone:0, crafted:0, weeklyDone:0,
              catGifts:0, cluesDone:0, exhibitions:0, bestTankScore:0, seasonDone:0, challengesDone:0,
              guestsDone:0, guestRepeatsDone:0, catGames:0, catGameWins:0 },
-    v8: newV8()
+    v8: newV8(), v13: newV13()
   };
 }
 /* Lấy (và tự bù nếu thiếu) khối trạng thái v8. Mọi API v8 đi qua đây nên
@@ -543,10 +543,15 @@ function gear(s) {
     sellBonus: s.cat.bond >= 60 ? 0.10 : (s.cat.bond >= 30 ? 0.05 : 0)
   };
 }
-function biteDelay(s, env, rng, castQuality) {
+/* opts v13 (tùy chọn): { zone:'near'|'mid'|'far', hotspotHit:bool }.
+   Không truyền opts (app/test cũ) = vùng giữa, không ổ cá: hệ số 1,
+   thời gian cắn y hệt bản v12 kể cả thứ tự rng. */
+function biteDelay(s, env, rng, castQuality, opts) {
+  opts = opts || {};
   var g = gear(s);
   var base = 2.2 + rng() * 3.0;                       // 2.2–5.2 giây
-  var mul = 1 - g.bite * 0.6;
+  var mul = (1 - g.bite * 0.6) * zoneOf(opts.zone).biteMul;
+  if (opts.hotspotHit) mul *= HOTSPOT.biteMul;         // ổ cá: cắn nhanh rõ rệt
   if (env.weather === 'mua') mul *= 0.85;
   if (env.event === 'muaca') mul *= 0.6;
   if (castQuality) mul *= 1 - castQuality * 0.2;      // quăng trúng vùng vàng
@@ -572,6 +577,7 @@ function makeFish(sp, rng, opts) {
   var sizeMul = 0.72 + Math.pow(rng(), 1.6) * 0.85;   // thỉnh thoảng con thật to
   if (opts.small) sizeMul = 0.45 + rng() * 0.2;
   if (opts.big) sizeMul = 1.08 + Math.pow(rng(), 1.3) * 0.48;   // lưới cá to (đợt 3)
+  if (opts.sizeMul) sizeMul *= opts.sizeMul;   // v13: vùng nước / ổ cá (giá đi theo cỡ)
   var size = Math.round(sp.baseSize * sizeMul * 10) / 10;
   var variant = opts.variant || '';
   var price = 14 * loc.priceMul * rar.priceMul * (0.7 + sizeMul * 0.55);
@@ -600,8 +606,11 @@ function rollSpecies(s, locIndex, env, rng, castQuality, opts) {
   var pool = SPECIES.filter(function(sp){ return sp.loc === locIndex; });
   var weights = pool.map(function (sp) {
     var w = RARITIES[sp.rarity].weight / pool.filter(function(p){return p.rarity===sp.rarity;}).length;
-    if (sp.rarity >= 2) w *= 1 + bonus * (sp.rarity - 0.6);
-    else if (sp.rarity === 1) w *= 1 + bonus * 0.5;
+    /* v13: vùng gần bờ có bonus âm; kẹp sàn 0,05 để không loài nào bị
+       khóa cứng (trọng số 0/âm) dù cộng dồn mọi hệ số. Bonus dương như
+       mọi đường cũ thì sàn không bao giờ chạm. */
+    if (sp.rarity >= 2) w *= Math.max(0.05, 1 + bonus * (sp.rarity - 0.6));
+    else if (sp.rarity === 1) w *= Math.max(0.05, 1 + bonus * 0.5);
     if (sp.night) w *= env.night ? (env.event === 'trangtron' ? 3.2 : 2.0) : 0.45;
     if (opts.missingMul && !(s.collection[sp.id] && s.collection[sp.id].n > 0))
       w *= opts.missingMul;                                   // Thính Cá Lạ
@@ -614,53 +623,114 @@ function rollSpecies(s, locIndex, env, rng, castQuality, opts) {
   for (var i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
   return pool[0];
 }
-function rollCatch(s, locIndex, env, rng, castQuality) {
-  /* Buff xưởng v8: swift/treasure trừ mỗi lượt cắn (kể cả ra rác/kho báu,
-     vì chúng đã đổi tỉ lệ/thời gian chờ của lượt đó); rare/missing chỉ trừ
-     khi thật sự ra cá, cho đỡ phí. Không buff thì tỉ lệ y hệt bản cũ. */
-  var b = v8of(s).buffs;
-  var treasureP = b.treasure > 0 ? 0.07 : 0.035;
-  var trashP = b.treasure > 0 ? 0.02 : 0.04;
-  if (b.swift > 0) b.swift--;
-  if (b.treasure > 0) b.treasure--;
+/* Lõi tung một lượt câu tay, KHÔNG trừ buff/ổ cá gì cả (v13). Người gọi
+   quyết định lúc trừ: rollCatch cũ trừ ngay như v12; prepareCast giữ
+   chỗ (reservation) rồi commitCastBite mới trừ lúc cá cắn thật, nên thu
+   cần trước khi cắn không mất buff và kết quả bóng cá không roll lại.
+   opts: { zone, hotspotHit, buffs:{swift,rare,missing,treasure} (bool),
+           monsters:bool, baitId } */
+function rollCatchCore(s, locIndex, env, rng, castQuality, opts) {
+  opts = opts || {};
+  var zone = zoneOf(opts.zone), fl = opts.buffs || {};
+  /* Thủy quái xét TRƯỚC rác/kho báu để tỉ lệ ghi trong MONSTERS là tỉ lệ
+     thật mỗi lượt câu tay đủ điều kiện, không bị pha loãng. Sai một điều
+     kiện thì chance = 0 và không tiêu cả lượt rng. */
+  if (opts.monsters) {
+    var mc = monsterChance(s, locIndex, env, zone.id,
+      { hotspotHit: !!opts.hotspotHit, baitId: opts.baitId });
+    if (mc.chance > 0 && rng() < mc.chance)
+      return makeMonsterResult(mc.monster, rng, zone.id);
+  }
+  var treasureP = fl.treasure ? 0.07 : 0.035;
+  var trashP = fl.treasure ? 0.02 : 0.04;
   var r = rng();
-  if (r < treasureP) return { type:'treasure',
+  if (r < treasureP) return { type:'treasure', zone: zone.id,
     coins: Math.round((60 + rng() * 160) * LOCATIONS[locIndex].priceMul), exp: 20 };
-  if (r < treasureP + trashP) return { type:'trash', name: TRASH[Math.floor(rng() * TRASH.length)],
+  if (r < treasureP + trashP) return { type:'trash', zone: zone.id,
+    name: TRASH[Math.floor(rng() * TRASH.length)],
     coins: 3 + Math.floor(rng() * 8), exp: 4 };
-  var rareBonus = b.rare > 0 ? 0.30 : 0;
+  var buffRare = fl.rare ? 0.30 : 0;
+  var placeRare = zone.rareBonus + (opts.hotspotHit ? HOTSPOT.rareBonus : 0);
   /* Manh mối cá quý (đợt 3): câu đúng nơi + đúng điều kiện thì loài trong
      manh mối dễ xuất hiện gấp 3, và con cá được đánh dấu để recordCatch
      biết là bắt đúng điều kiện mà không cần app truyền thêm gì. Chỉ câu
      tay: lưới đi đường rollSpecies riêng nên không ăn cũng không hoàn
-     thành manh mối. */
+     thành manh mối. Dấu chỉ có tác dụng khi cá thật sự lên bờ
+     (recordCatch), nên chuẩn bị sớm ở v13 không hoàn thành oan. */
   var clue = v8of(s).clue;
   var clueOn = !!(clue && !clue.done && clue.loc === locIndex && clueConditionMet(clue, env));
   var sp = rollSpecies(s, locIndex, env, rng, castQuality,
-    { rareBonus: rareBonus, missingMul: b.missing > 0 ? 4 : 0,
+    { rareBonus: buffRare + placeRare, missingMul: fl.missing ? 4 : 0,
       targetSp: clueOn ? clue.sp : '', targetMul: clueOn ? 3 : 0 });
-  if (b.rare > 0) b.rare--;
-  if (b.missing > 0) b.missing--;
   var v = rng(), variant = '';
-  var vBonus = 1 + gear(s).rare + envRareBonus(env) + rareBonus;
+  var vBonus = Math.max(0.3, 1 + gear(s).rare + envRareBonus(env) + buffRare + placeRare);
   if (v < 0.004 * vBonus) variant = 'cauvong';
   else if (v < 0.022 * vBonus) variant = 'vang';
-  var fish = makeFish(sp, rng, { variant: variant });
+  var fish = makeFish(sp, rng, { variant: variant,
+    sizeMul: zone.sizeMul * (opts.hotspotHit ? HOTSPOT.sizeMul : 1) });
   if (clueOn && sp.id === clue.sp) fish.clue = clue.id;
-  return { type:'fish', fish: fish };
+  return { type:'fish', zone: zone.id, fish: fish };
+}
+/* Trừ đúng một lần phần buff một lượt đã dùng. Luật v8 giữ nguyên:
+   swift/treasure trừ mỗi lượt cắn (kể cả rác/kho báu/thủy quái, vì chúng
+   đã đổi thời gian chờ/tỉ lệ của lượt đó); rare/missing chỉ trừ khi ra cá
+   thường thật — thủy quái không ăn hai buff này nên không trừ. */
+function consumeCastBuffs(s, flags, type) {
+  var b = v8of(s).buffs, used = {};
+  ['swift', 'treasure'].forEach(function (k) {
+    if (flags && flags[k] && b[k] > 0) { b[k]--; used[k] = true; }
+  });
+  if (type === 'fish') ['rare', 'missing'].forEach(function (k) {
+    if (flags && flags[k] && b[k] > 0) { b[k]--; used[k] = true; }
+  });
+  return used;
+}
+function buffFlagsOf(s) {
+  var b = v8of(s).buffs;
+  return { swift: b.swift > 0, rare: b.rare > 0,
+    missing: b.missing > 0, treasure: b.treasure > 0 };
+}
+/* Đường cũ, tương thích ngược: không opts = vùng giữa, không ổ cá,
+   không thủy quái, trừ buff ngay — tỉ lệ và thứ tự rng y hệt v12 (chỉ
+   thêm trường zone:'mid' trong kết quả). App v13 dùng prepareCast;
+   ai vẫn muốn thủy quái qua đường này thì truyền { monsters:true, zone }. */
+function rollCatch(s, locIndex, env, rng, castQuality, opts) {
+  opts = opts || {};
+  var flags = buffFlagsOf(s);
+  var res = rollCatchCore(s, locIndex, env, rng, castQuality,
+    { zone: opts.zone, hotspotHit: !!opts.hotspotHit, buffs: flags,
+      monsters: !!opts.monsters, baitId: opts.baitId });
+  consumeCastBuffs(s, flags, res.type);
+  return res;
 }
 
 /* ---------- Minigame kéo cá ----------
    Giữ = kéo (lực căng tăng, tiến độ tăng khi trong vùng an toàn),
    nhả = xả dây (lực căng giảm). Cá giãy theo đợt đẩy lực căng lên.
    Căng quá 100 một lúc -> đứt dây; lỏng quá lâu -> cá thoát. */
-function createFight(s, fish, rng) {
-  var sp = SPECIES_BY_ID[fish.sp], g = gear(s);
+/* opts v13 (tùy chọn): { zone, perfectHook:bool, reaction:giây }.
+   Không opts = vùng giữa, móc thường như v12 (kiểu giãy vẫn theo loài).
+   Cá thủy quái (fish.monsterId) đi đường fight riêng ở dưới. */
+function createFight(s, fish, rng, opts) {
+  opts = opts || {};
+  var perfect = opts.perfectHook !== undefined ? !!opts.perfectHook
+    : (opts.reaction !== undefined && hookQuality(opts.reaction).perfect);
+  if (fish && fish.monsterId && MONSTER_BY_ID[fish.monsterId])
+    return createMonsterFight(s, fish, rng, opts, perfect);
+  var sp = SPECIES_BY_ID[fish.sp], g = gear(s), zone = zoneOf(opts.zone);
   var strength = RARITIES[sp.rarity].strength * (fish.variant ? 1.2 : 1) *
-                 (0.85 + fish.size / Math.max(10, sp.baseSize) * 0.2);
-  return { fish: fish, progress: 6, tension: 32, time: 0, loose: 0, over: 0,
+                 (0.85 + fish.size / Math.max(10, sp.baseSize) * 0.2) * zone.difficulty;
+  var pattern = fightPatternOf(sp);
+  return { fish: fish, monster: null, monsterId: '',
+           progress: 6 + (perfect ? PERFECT_HOOK.progressBonus : 0),
+           tension: perfect ? 44 : 32, time: 0, loose: 0, over: 0,
            safeLo: Math.max(8, 30 - g.safe * 0.5), safeHi: Math.min(94, 72 + g.safe * 0.7),
            strength: strength, power: g.power, phase: (rng ? rng() : Math.random()) * 10,
+           zone: zone.id, perfectHook: perfect,
+           pattern: pattern, patternName: FIGHT_PATTERNS[pattern].name,
+           stage: 'calm', stageName: 'Đang yên', direction: 0,
+           struggleIntensity: 0, finalBurst: 0, finalBurstDone: false,
+           legendary: sp.rarity === 4, lineHealth: 100, timeLimit: 75,
            struggling: false, done: null };
 }
 /* Cân bằng lại đợt 3 v8 (mô phỏng 300 lượt/tổ hợp, xem RESEARCH-V8.md):
@@ -673,28 +743,168 @@ function createFight(s, fish, rng) {
    tiến độ lúc giãy nhẹ hơn (2,4 -> 1,4). Lực cần ăn vào tốc độ kéo theo
    log (cần cuối lực x4,62 chỉ kéo nhanh ~x1,84) vì vùng xanh rộng đã là
    phần thưởng lớn của đồ xịn; không có giảm dần này thì cuối game cá
-   Huyền Thoại chỉ còn 2,6s và không cần nhả tay lần nào. */
+   Huyền Thoại chỉ còn 2,6s và không cần nhả tay lần nào.
+   V13 giữ nguyên các số gốc đó; bốn kiểu giãy chỉ đổi NHỊP và hệ số quanh
+   1 (xem FIGHT_PATTERNS) nên cá thường không thành khó hay nhàm, và mô
+   phỏng test v13 đo lại thời gian từng kiểu. */
 function reelPower(power) { return 1 + 0.55 * Math.log(Math.max(1, power)); }
+/* Nhịp giãy xác định của một kiểu tại thời điểm t: trả cường độ 0..1
+   (0 = yên). Không rng trong lúc kéo: cùng phase thì cùng nhịp, test và
+   animation khớp nhau từng khung. */
+function struggleWave(pattern, t, phase) {
+  if (pattern === 'gentle') {           // hiền: sóng thấp, giãy thưa và nhẹ
+    var g = Math.sin(t * 1.4 + phase) + Math.sin(t * 3.4 + phase * 2) * 0.4;
+    return clamp((g - 0.72) / 0.7, 0, 1);
+  }
+  if (pattern === 'stubborn') {         // lì: đợt dài, đều, ít khi buông hẳn
+    var b = Math.sin(t * 0.85 + phase) + Math.sin(t * 2.2 + phase * 2) * 0.3;
+    return clamp((b - 0.05) / 1.1, 0, 1) * 0.8;
+  }
+  if (pattern === 'surger') {           // lao từng đợt: yên lâu rồi lao mạnh
+    var c = ((t + phase) % 5.2 + 5.2) % 5.2;
+    if (c > 1.5) return 0;
+    return Math.sin(c / 1.5 * Math.PI);            // vào/ra đợt mượt
+  }
+  /* erratic — đảo khó đoán: ba sóng lệch nhịp, đợt ngắn dài không đều */
+  var e = Math.sin(t * 2.3 + phase) + Math.sin(t * 5.7 + phase * 3) * 0.7 +
+          Math.sin(t * 0.7 + phase * 5) * 0.45;
+  return clamp((e - 0.55) / 1.2, 0, 1);
+}
 function stepFight(f, dt, holding) {
   if (f.done) return f;
+  if (f.monsterId) return stepMonsterFight(f, dt, holding);
   f.time += dt;
-  var wave = Math.sin(f.time * 1.7 + f.phase) + Math.sin(f.time * 4.3 + f.phase * 2) * 0.55;
-  f.struggling = wave > 0.55;
-  if (holding) f.tension += (30 + (f.struggling ? 26 * f.strength : 4)) * dt;
-  else f.tension -= (f.struggling ? 16 : 34) * dt;
-  if (f.struggling && !holding) f.tension += 10 * f.strength * dt;
+  var pat = FIGHT_PATTERNS[f.pattern] || FIGHT_PATTERNS.gentle;
+  var inten = struggleWave(f.pattern, f.time, f.phase);
+  /* Huyền thoại có đúng một đợt giãy cuối khi gần bờ: 1,8 giây giãy hết
+     sức, qua rồi không lặp lại kể cả tiến độ tụt xuống. */
+  if (f.legendary && !f.finalBurstDone && f.progress >= 82) {
+    f.finalBurst = 1.8; f.finalBurstDone = true;
+  }
+  var bursting = f.finalBurst > 0;
+  if (bursting) { f.finalBurst = Math.max(0, f.finalBurst - dt); inten = 1; }
+  f.struggleIntensity = inten;
+  f.struggling = inten > 0.12;
+  f.stage = bursting ? 'final-burst' : f.struggling ? 'struggling' : 'calm';
+  f.stageName = bursting ? 'Giãy cuối!' : f.struggling ? pat.struggleText : 'Đang yên';
+  /* Hướng bơi cho animation: cá đảo đổi hướng theo sóng nhanh, cá lao
+     chạy thẳng ra xa, còn lại lắc chậm. -1 trái, 0 yên, 1 phải/ra xa. */
+  f.direction = !f.struggling ? 0
+    : f.pattern === 'surger' ? 1
+    : f.pattern === 'erratic'
+      ? (Math.sin(f.time * 5.7 + f.phase * 3) >= 0 ? 1 : -1)
+      : (Math.sin(f.time * 0.9 + f.phase) >= 0 ? 1 : -1);
+  var pull = f.struggling ? (0.45 + 0.55 * inten) * pat.pullMul *
+    (bursting ? 1.12 : 1) : 0;
+  if (holding) f.tension += (30 + (f.struggling ? 26 * f.strength * pull : 4)) * dt;
+  else f.tension -= (f.struggling ? 21 : 34) * dt;
+  if (f.struggling && !holding) f.tension += 10 * f.strength * pull * dt;
   f.tension = clamp(f.tension, 0, 112);
   var inSafe = f.tension >= f.safeLo && f.tension <= f.safeHi;
   var rp = reelPower(f.power);
-  if (holding && inSafe) f.progress += (17.5 * rp / Math.pow(f.strength, 0.6)) * dt;
+  if (holding && inSafe)
+    f.progress += (17.5 * rp / Math.pow(f.strength, 0.6)) * pat.progressMul *
+      (f.struggling ? 1 : pat.calmMul) * dt;
   else if (holding && f.tension > f.safeHi) f.progress += 3.2 * rp * dt;
-  else if (!holding) f.progress -= (f.struggling ? 1.4 * f.strength : 0.5) * dt;
+  else if (!holding)
+    f.progress -= (f.struggling ? 1.4 * f.strength * pat.decayMul : 0.5) * dt;
   f.progress = clamp(f.progress, 0, 100);
   f.over = f.tension >= 100 ? f.over + dt : Math.max(0, f.over - dt * 2);
   f.loose = f.tension < 12 ? f.loose + dt : Math.max(0, f.loose - dt * 2);
+  /* lineHealth của cá thường chỉ là thước hiện cho UI suy từ 'over';
+     luật đứt vẫn là luật v12 (căng >=100 quá 0,55s). */
+  f.lineHealth = clamp(100 - f.over / 0.55 * 100, 0, 100);
   if (f.progress >= 100) f.done = 'caught';
   else if (f.over > 0.55) f.done = 'snapped';
-  else if (f.loose > 2.6 || f.time > 75) f.done = 'escaped';
+  else if (f.loose > 2.6 || f.time > f.timeLimit) f.done = 'escaped';
+  return f;
+}
+
+/* ---------- Fight thủy quái (v13) ----------
+   Trận dài 1-2 phút với đồ phù hợp, năm giai đoạn theo tiến độ (chỉ tiến,
+   không lùi): lao ra xa -> lặn sâu -> quẫy mạnh -> giả vờ mệt -> giật
+   bất ngờ/đợt cuối. Vùng an toàn hẹp hơn cá thường; độ bền dây là tài
+   nguyên THẬT: chỉ giảm khi lực căng vào vùng đỏ (trên safeHi), giảm
+   càng nhanh khi căng càng cao và đồ càng yếu so với con quái. TUYỆT ĐỐI
+   không có rng trong trận: chơi đúng (giữ lực căng trong vùng xanh, nhả
+   khi nó giãy) thì dây không bao giờ tự đứt. Đồ yếu thua vì vật lý chứ
+   không vì may rủi: sức kéo ngược của quái lớn hơn tốc độ xả dây, nên
+   dù nhả tay lực căng vẫn bị lôi vào vùng đỏ mỗi đợt giãy và dây mòn
+   hết trước khi tiến độ kịp đầy. Trần 75s của cá thường không áp dụng;
+   trần 360s chỉ để trận bỏ dở không kéo vô hạn. */
+function createMonsterFight(s, fish, rng, opts, perfect) {
+  var m = MONSTER_BY_ID[fish.monsterId], g = gear(s);
+  var ratio = m.requiredPower / Math.max(0.2, g.power);   // >1 = đồ yếu hơn quái
+  return { fish: fish, monster: m, monsterId: m.id,
+           progress: 4 + (perfect ? PERFECT_HOOK.monsterProgressBonus : 0),
+           tension: perfect ? 46 : 36, time: 0, loose: 0, over: 0,
+           safeLo: clamp(40 + m.tier * 1.2 - g.safe * 0.25, 26, 48),
+           safeHi: clamp(67 - m.tier * 1.4 + g.safe * 0.35, 58, 84),
+           strength: m.strength, power: g.power, gearRatio: ratio,
+           lineLevel: s.upgrades.line,
+           gearVerdict: ratio > 1.35 ? 'weak' : ratio > 0.95 ? 'risky'
+             : ratio > 0.62 ? 'fit' : 'strong',
+           phase: (rng ? rng() : Math.random()) * 10,
+           zone: zoneOf(opts.zone || fish.zone).id, perfectHook: perfect,
+           pattern: 'monster', patternName: m.name,
+           stage: 'run', stageName: MONSTER_STAGES[0].name, stageIndex: 0,
+           stageTime: 0, direction: 1, struggleIntensity: 0,
+           finalBurst: 0, finalBurstDone: false, legendary: false,
+           lineHealth: 100, timeLimit: 360, struggling: false, done: null };
+}
+function stepMonsterFight(f, dt, holding) {
+  f.time += dt; f.stageTime += dt;
+  /* Giai đoạn theo tiến độ, chỉ tiến không lùi */
+  while (f.stageIndex < MONSTER_STAGES.length - 1 &&
+         f.progress >= MONSTER_STAGES[f.stageIndex + 1].at) {
+    f.stageIndex++; f.stageTime = 0;
+  }
+  var st = MONSTER_STAGES[f.stageIndex];
+  f.stage = st.id; f.stageName = st.name;
+  /* Nhịp giãy trong giai đoạn: chu kỳ cố định, vào/ra mượt; giai đoạn
+     giả vờ mệt yên hẳn để người chơi tưởng sắp xong. Đợt cuối mở màn
+     bằng cú giật bất ngờ 2,5s hết sức. */
+  var inten = 0;
+  if (st.id === 'final' && f.stageTime < 2.5) inten = 1;
+  else if (st.cycle) {
+    var c = ((f.stageTime + f.phase) % st.cycle + st.cycle) % st.cycle;
+    if (c < st.burst) inten = 0.55 + 0.45 * Math.sin(c / st.burst * Math.PI);
+  }
+  f.struggleIntensity = inten;
+  f.struggling = inten > 0.12;
+  f.finalBurst = st.id === 'final' && f.stageTime < 2.5 ? 2.5 - f.stageTime : 0;
+  f.direction = !f.struggling ? 0
+    : st.id === 'thrash' || st.id === 'final'
+      ? (Math.sin(f.time * 4.6 + f.phase * 2) >= 0 ? 1 : -1) : 1;
+  var pull = 33 * Math.pow(f.gearRatio, 1.15) * st.pullMul * inten;
+  if (holding) f.tension += (23 + pull + (f.struggling ? 0 : 3)) * dt;
+  else f.tension += (pull * 0.88 - (f.struggling ? 29 : 36)) * dt;
+  f.tension = clamp(f.tension, 0, 115);
+  var inSafe = f.tension >= f.safeLo && f.tension <= f.safeHi;
+  /* Đồ xịn hơn quái kéo nhanh hơn nhưng có trần, để cả cần cuối cũng
+     phải đánh một trận thật; đồ yếu kéo chậm hẳn. */
+  var gearMul = clamp(Math.pow(1 / f.gearRatio, 0.5), 0.55, 1.15);
+  if (holding && inSafe)
+    f.progress += 3.9 * gearMul * st.progressMul *
+      (f.struggling ? 0.65 : 1) * dt;
+  else if (holding && f.tension > f.safeHi)
+    f.progress += 0.9 * gearMul * dt;          // cố kéo vùng đỏ: được ít, mòn dây nhiều
+  else if (!holding)
+    f.progress -= (f.struggling ? st.decay : 0.06) * dt;
+  f.progress = clamp(f.progress, 0, 100);
+  /* Độ bền dây: chỉ vùng đỏ mới mòn. Sâu trong đỏ + đồ yếu = mòn nhanh;
+     dây nâng cấp chịu tốt hơn. Trong vùng xanh dây không mất một điểm. */
+  if (f.tension > f.safeHi) {
+    var red = (f.tension - f.safeHi) / Math.max(8, 100 - f.safeHi);
+    f.lineHealth -= (0.7 + 7.5 * red * red + (f.tension >= 100 ? 6 : 0)) *
+      Math.pow(f.gearRatio, 1.3) / (1 + f.lineLevel * 0.14) * dt;
+  }
+  f.lineHealth = clamp(f.lineHealth, 0, 100);
+  f.over = f.tension >= 100 ? f.over + dt : Math.max(0, f.over - dt * 2);
+  f.loose = f.tension < 14 ? f.loose + dt : Math.max(0, f.loose - dt * 2);
+  if (f.progress >= 100) f.done = 'caught';
+  else if (f.lineHealth <= 0) f.done = 'snapped';
+  else if (f.loose > 4.5 || f.time > f.timeLimit) f.done = 'escaped';
   return f;
 }
 
@@ -985,18 +1195,22 @@ function marketBasketSummary(s, now) { return marketSummary(s, s.basket, now); }
 function basketFull(s) { return s.basket.length >= basketCap(s.upgrades.basket); }
 function addToBasket(s, fish) { if (basketFull(s)) return false; s.basket.push(fish); return true; }
 function sellBasketAt(s, i, now) {
-  if (!s.basket[i]) return 0;
+  if (!s.basket[i] || s.basket[i].monsterBaby) return 0;   // v13: thủy quái con không bán
   var p = sellPrice(s, s.basket[i], now); s.basket.splice(i, 1);
   addCoins(s, p); s.stats.sold++; bump(s, 'sell'); return p;
 }
 function sellAll(s, now) {
-  var total = 0, n = s.basket.length, at = marketNow(s, now);
-  s.basket.forEach(function(f){ total += sellPrice(s, f, at); });
-  s.basket = []; if (n) { addCoins(s, total); s.stats.sold += n; bump(s, 'sell', n); }
+  var total = 0, at = marketNow(s, now);
+  /* v13: thủy quái con (nếu lỡ nằm trong giỏ) ở lại, không bị bán cả giỏ nuốt */
+  var sell = s.basket.filter(function (f) { return !f.monsterBaby; });
+  var n = sell.length;
+  sell.forEach(function(f){ total += sellPrice(s, f, at); });
+  s.basket = s.basket.filter(function (f) { return f.monsterBaby; });
+  if (n) { addCoins(s, total); s.stats.sold += n; bump(s, 'sell', n); }
   return { coins: total, n: n };
 }
 function releaseAt(s, i) {
-  if (!s.basket[i]) return false;
+  if (!s.basket[i] || s.basket[i].monsterBaby) return false;
   s.basket.splice(i, 1); addExp(s, 3); return true;   // thả cá được chút EXP tử tế
 }
 function toTank(s, i) {
@@ -1338,7 +1552,7 @@ function breed(s, now, rng) {
   return { ok:true, fish: baby, parents: parents };
 }
 function sellTankAt(s, i, now) {
-  if (!s.tank.fish[i]) return 0;
+  if (!s.tank.fish[i] || s.tank.fish[i].monsterBaby) return 0;   // v13: con cưng, không bán
   var p = sellPrice(s, s.tank.fish[i], now); s.tank.fish.splice(i, 1);
   addCoins(s, p); s.stats.sold++; bump(s, 'sell'); return p;
 }
@@ -2197,6 +2411,11 @@ function tankScore(s) {
   var parts = { fish: 0, variants: 0, traits: 0, diversity: 0, decor: 0, happy: 0 };
   var species = {}, locs = {};
   s.tank.fish.forEach(function (f) {
+    /* v13: thủy quái con không phải 72 loài nhưng là con quý nhất bể */
+    if (f.monsterBaby && MONSTER_BY_ID[f.monsterId]) {
+      parts.fish += 45; species[f.sp] = 1; locs[MONSTER_BY_ID[f.monsterId].loc] = 1;
+      return;
+    }
     var sp = SPECIES_BY_ID[f.sp]; if (!sp) return;
     parts.fish += [2, 4, 8, 15, 30][sp.rarity] + (f.size >= sp.baseSize * 1.25 ? 4 : 0);
     if (f.variant === 'vang') parts.variants += 15;
@@ -2208,7 +2427,8 @@ function tankScore(s) {
   parts.diversity = Object.keys(species).length * 2 + Object.keys(locs).length * 6;
   /* Đợt 6: món cũ vẫn 5 điểm, món lớn 10-16, đủ một bộ chủ đề đang bày
      +12; món đang cất không tính. Nền mua thêm giữ nguyên 3/nền. */
-  parts.decor = decorInfo(s).score + Math.max(0, s.tank.bgs.length - 1) * 3;
+  parts.decor = decorInfo(s).score + Math.max(0, s.tank.bgs.length - 1) * 3 +
+    v13of(s).trophies.length * 18;              // v13: cúp thủy quái
   parts.happy = s.tank.fish.length ? Math.round(tankHappy(s) / 5) : 0;
   var total = Object.keys(parts).reduce(function (a, k) { return a + parts[k]; }, 0);
   return { score: total, parts: parts };
@@ -3932,6 +4152,931 @@ function tankPlan(s, now) {
     upgradePrice: upgradePrice, next: next };
 }
 
+
+/* =====================================================================
+   V13 — ba vùng nước, bóng cá thật (kết quả quyết định sớm), bốn kiểu
+   giãy, ổ cá động, sáu thủy quái, móc chuẩn + chuỗi sạch, NPC ghé cầu
+   mỗi ngày, ngoại hình, bể kéo thả/gõ tên/cho ăn tương tác.
+   Giữ nguyên 6 nơi / 72 loài / mọi hệ v8-v12; trạng thái mới nằm gọn
+   trong s.v13, save cũ không có khối này thì v13of() bù rỗng. Khóa
+   localStorage và version save không đổi.
+   ===================================================================== */
+
+/* ---------- Ba vùng nước ----------
+   Gần bờ: cắn nhanh, cá thường/nhỏ nhiều hơn, kéo nhẹ. Giữa: đúng cân
+   bằng v12 (mọi hệ số 1/0). Xa: chờ lâu hơn một chút, cá to/hiếm hơn,
+   kéo khó hơn. Bonus âm ở vùng gần có sàn trong rollSpecies nên không
+   loài nào bị khóa cứng ở bất kỳ vùng nào. Lưới không đi qua vùng nước:
+   rollNetFish giữ nguyên logic cũ và không bao giờ bắt thủy quái. */
+var WATER_ZONES = {
+  near: { id: 'near', name: 'Gần bờ', biteMul: 0.76, rareBonus: -0.20,
+    sizeMul: 0.92, difficulty: 0.90, xLo: 0, xHi: 1 / 3,
+    desc: 'Cá cắn nhanh, hiền và nhỏ hơn' },
+  mid:  { id: 'mid', name: 'Giữa nước', biteMul: 1, rareBonus: 0,
+    sizeMul: 1, difficulty: 1, xLo: 1 / 3, xHi: 2 / 3,
+    desc: 'Cân bằng đủ mọi loài' },
+  far:  { id: 'far', name: 'Nước xa', biteMul: 1.24, rareBonus: 0.30,
+    sizeMul: 1.10, difficulty: 1.13, xLo: 2 / 3, xHi: 1,
+    desc: 'Chờ lâu hơn một chút, cá to và hiếm hơn, kéo khó hơn' }
+};
+function zoneOf(id) { return WATER_ZONES[id] || WATER_ZONES.mid; }
+/* x chuẩn hóa 0..1 trên dải quăng (0 = sát bờ, 1 = xa nhất) */
+function zoneForX(x) {
+  x = clamp(+x || 0, 0, 1);
+  return x < 1 / 3 ? 'near' : x < 2 / 3 ? 'mid' : 'far';
+}
+/* Lực quăng 0..1 của app ánh xạ thẳng sang dải quăng */
+function zoneForPower(p) { return zoneForX(p); }
+
+/* ---------- Ổ cá động ---------- */
+var HOTSPOT = { biteMul: 0.55, rareBonus: 0.25, sizeMul: 1.08,
+  radius: 0.10, radiusY: 0.22, spawnChance: 0.5,
+  checkMs: 60000, cooldownMs: 150000, lifeMs: 5 * 60000,
+  castsMin: 3, castsMax: 5 };
+
+/* ---------- Bốn kiểu giãy ----------
+   Gán theo vị trí loài trong nơi (và như vậy theo độ hiếm): cá Thường
+   hiền/lì, cá Khá bắt đầu lao và đảo, Hiếm lao/đảo, Sử Thi lao từng
+   đợt, Huyền Thoại đảo khó đoán + một đợt giãy cuối trong stepFight. */
+var FIGHT_PATTERNS = {
+  gentle:   { id: 'gentle', name: 'Hiền', struggleText: 'Cựa nhẹ',
+    pullMul: 0.78, progressMul: 1.04, calmMul: 1, decayMul: 0.7 },
+  stubborn: { id: 'stubborn', name: 'Lì', struggleText: 'Ghì chặt',
+    pullMul: 0.92, progressMul: 0.94, calmMul: 1, decayMul: 0.8 },
+  surger:   { id: 'surger', name: 'Lao từng đợt', struggleText: 'Lao ra xa!',
+    pullMul: 1.28, progressMul: 1, calmMul: 1.12, decayMul: 1.5 },
+  erratic:  { id: 'erratic', name: 'Đảo khó đoán', struggleText: 'Đảo liên tục!',
+    pullMul: 1.05, progressMul: 1, calmMul: 1.05, decayMul: 1.1 }
+};
+var FIGHT_PATTERN_BY_INDEX = ['gentle', 'gentle', 'stubborn', 'gentle', 'stubborn',
+  'surger', 'stubborn', 'erratic', 'surger', 'erratic', 'surger', 'erratic'];
+function fightPatternOf(sp) {
+  return (sp && FIGHT_PATTERN_BY_INDEX[sp.index]) || 'gentle';
+}
+
+/* ---------- Móc chuẩn ----------
+   Giật trong 0,35 giây từ lúc cắn = móc chuẩn: cá thường bắt đầu thêm
+   8 điểm tiến độ và lực căng đẹp sẵn (thấy được ngay trên thanh), thủy
+   quái chỉ thêm 3 để trận vẫn là trận dài. */
+var PERFECT_HOOK = { window: 0.35, goodWindow: 0.75,
+  progressBonus: 8, monsterProgressBonus: 3 };
+function hookQuality(reaction) {
+  var r = Math.max(0, +reaction || 0);
+  var id = r <= PERFECT_HOOK.window ? 'perfect'
+    : r <= PERFECT_HOOK.goodWindow ? 'good' : 'normal';
+  return { id: id, perfect: id === 'perfect', reaction: r,
+    name: id === 'perfect' ? 'Móc chuẩn!' : id === 'good' ? 'Giật nhanh' : 'Giật thường',
+    progressBonus: id === 'perfect' ? PERFECT_HOOK.progressBonus : 0,
+    monsterProgressBonus: id === 'perfect' ? PERFECT_HOOK.monsterProgressBonus : 0 };
+}
+
+/* ---------- Sáu thủy quái ----------
+   Mỗi nơi một con, chỉ xuất hiện khi đúng HẾT điều kiện (nơi + vùng
+   nước + giờ/thời tiết/sự kiện); sai một điều kiện là 0% thật, không
+   pity, không bảo đảm. Đúng hết: 1,5-2,5% mỗi lượt câu tay tùy con;
+   mồi xịn và ổ cá cộng nhẹ có trần +0,6 điểm phần trăm. Lưới 0% vì
+   lưới không đi qua rollCatchCore.
+   "Ban ngày" định nghĩa rõ: không đêm và không chạng vạng, tức 7:30-
+   17:00 giờ trong game theo envAt (đêm <5:30 hoặc >=19:00, chạng vạng
+   5:30-7:30 và 17:00-19:00). */
+function isDaytime(env) { return !!(env && !env.night && !env.dusk); }
+var MONSTERS = [
+  { id: 'cu-tre', name: 'Cụ Trê Khổng Lồ', loc: 0, zone: 'far', tier: 0,
+    chance: 0.025, need: { night: true, weather: 'mua' },
+    conditionText: 'Ao Làng · nước xa · ban đêm · trời mưa',
+    hint: 'Đêm mưa, quăng thật xa giữa ao. Râu nó dài hơn cả cần câu.',
+    desc: 'Cụ trê già nhất ao, chỉ lên ăn khi mưa đêm làm đục nước.',
+    sizeMin: 175, sizeMax: 265, requiredPower: 1.7, strength: 3.2,
+    rewards: { coins: 9000, exp: 520, shells: 12 },
+    trophy: { id: 'cup-cu-tre', name: 'Cúp Râu Cụ Trê' }, babyName: 'Trê Con' },
+  { id: 'thuong-luong', name: 'Thuồng Luồng', loc: 1, zone: 'mid', tier: 1,
+    chance: 0.022, need: { day: true, weather: 'may' },
+    conditionText: 'Suối Trong · giữa nước · ban ngày · nhiều mây',
+    hint: 'Ngày nhiều mây, giữa dòng suối. Nó trườn qua đá như một vệt dài.',
+    desc: 'Thuồng luồng suối đá, dài ngoằng, chỉ ra khi mây che hết nắng.',
+    sizeMin: 220, sizeMax: 330, requiredPower: 1.95, strength: 3.6,
+    rewards: { coins: 15000, exp: 720, shells: 14 },
+    trophy: { id: 'cup-thuong-luong', name: 'Cúp Vảy Thuồng Luồng' }, babyName: 'Luồng Con' },
+  { id: 'sen-ma', name: 'Sen Ma', loc: 2, zone: 'mid', tier: 2,
+    chance: 0.020, need: { night: true, weather: 'may' },
+    conditionText: 'Hồ Sen · giữa nước · ban đêm · nhiều mây',
+    hint: 'Đêm nhiều mây, giữa đầm sen. Hoa nào tự dưng trôi ngược gió là nó.',
+    desc: 'Thủy quái đội hoa sen, lặng lẽ dưới lá sen những đêm không trăng.',
+    sizeMin: 200, sizeMax: 305, requiredPower: 2.25, strength: 4.0,
+    rewards: { coins: 26000, exp: 980, shells: 16 },
+    trophy: { id: 'cup-sen-ma', name: 'Cúp Hoa Sen Ma' }, babyName: 'Sen Con' },
+  { id: 'thuy-quai-song', name: 'Thủy Quái Sông Lớn', loc: 3, zone: 'far', tier: 3,
+    chance: 0.018, need: { event: 'muaca' },
+    conditionText: 'Sông Lớn · nước xa · đang Mưa Cá',
+    hint: 'Chỉ lúc Mưa Cá, quăng xa nhất ra giữa sông. Cả đàn cá chạy là nó tới.',
+    desc: 'Con quái của dòng sông rộng, theo đàn cá mà lên mỗi cơn mưa cá.',
+    sizeMin: 340, sizeMax: 520, requiredPower: 2.65, strength: 4.6,
+    rewards: { coins: 45000, exp: 1350, shells: 20 },
+    trophy: { id: 'cup-thuy-quai-song', name: 'Cúp Sừng Sông Lớn' }, babyName: 'Quái Sông Con' },
+  { id: 'ong-kinh', name: 'Ông Kình', loc: 4, zone: 'far', tier: 4,
+    chance: 0.017, need: { night: true, weather: 'mua' },
+    conditionText: 'Bờ Biển · nước xa · ban đêm · trời mưa',
+    hint: 'Đêm mưa ngoài cầu cảng, quăng xa hết tay. Nghe tiếng phì nước là Ông.',
+    desc: 'Ông Kình của biển đêm, to như một chiếc thuyền, hiền mà khỏe vô cùng.',
+    sizeMin: 480, sizeMax: 760, requiredPower: 3.05, strength: 5.2,
+    rewards: { coins: 70000, exp: 1850, shells: 24 },
+    trophy: { id: 'cup-ong-kinh', name: 'Cúp Đuôi Ông Kình' }, babyName: 'Kình Con' },
+  { id: 'nguyet-long', name: 'Nguyệt Long', loc: 5, zone: 'far', tier: 5,
+    chance: 0.015, need: { event: 'trangtron' },
+    conditionText: 'Hồ Trăng · nước xa · đang Trăng Tròn',
+    hint: 'Trăng Tròn trên Hồ Trăng, nước xa nhất. Rồng chỉ xuống uống trăng thôi.',
+    desc: 'Nguyệt Long xuống hồ mỗi đêm trăng tròn, vảy sáng như mặt nước.',
+    sizeMin: 300, sizeMax: 470, requiredPower: 3.45, strength: 5.8,
+    rewards: { coins: 120000, exp: 2700, shells: 30 },
+    trophy: { id: 'cup-nguyet-long', name: 'Cúp Sừng Nguyệt Long' }, babyName: 'Long Con' }
+];
+var MONSTER_BY_ID = {};
+MONSTERS.forEach(function (m) { MONSTER_BY_ID[m.id] = m; });
+var MONSTER_BONUS_CAP = 0.006;        // mồi xịn + ổ cá tối đa +0,6 điểm %
+var MONSTER_STAGES = [
+  { id: 'run', name: 'Lao ra xa!', at: 0, cycle: 6, burst: 3,
+    pullMul: 1.05, progressMul: 0.9, decay: 0.16 },
+  { id: 'dive', name: 'Lặn sâu', at: 25, cycle: 7.5, burst: 4,
+    pullMul: 0.95, progressMul: 0.8, decay: 0.10 },
+  { id: 'thrash', name: 'Quẫy mạnh!', at: 50, cycle: 4.6, burst: 2.3,
+    pullMul: 1.2, progressMul: 0.95, decay: 0.20 },
+  { id: 'feign', name: 'Giả vờ mệt...', at: 75, cycle: 0, burst: 0,
+    pullMul: 0, progressMul: 1.2, decay: 0 },
+  { id: 'final', name: 'Giật bất ngờ!', at: 87, cycle: 5, burst: 3,
+    pullMul: 1.25, progressMul: 0.85, decay: 0.18 }
+];
+function monsterConditionParts(m, locIndex, env, zoneId) {
+  env = env || {};
+  var parts = [
+    { id: 'loc', label: LOCATIONS[m.loc].name, ok: locIndex === m.loc },
+    { id: 'zone', label: WATER_ZONES[m.zone].name, ok: zoneOf(zoneId).id === m.zone }
+  ];
+  if (m.need.night) parts.push({ id: 'night', label: 'Ban đêm', ok: !!env.night });
+  if (m.need.day) parts.push({ id: 'day', label: 'Ban ngày', ok: isDaytime(env) });
+  if (m.need.weather) parts.push({ id: 'weather',
+    label: WEATHER_NAME[m.need.weather], ok: env.weather === m.need.weather });
+  if (m.need.event) parts.push({ id: 'event',
+    label: EVENT_INFO[m.need.event].name, ok: env.event === m.need.event });
+  return parts;
+}
+/* Tỉ lệ thủy quái của đúng một lượt câu tay. Trả cả phần cộng để UI/test
+   nói số thật; sai điều kiện thì chance đúng 0. */
+function monsterChance(s, locIndex, env, zoneId, opts) {
+  opts = opts || {};
+  var m = MONSTERS.filter(function (x) { return x.loc === locIndex; })[0] || null;
+  if (!m) return { monster: null, chance: 0, base: 0, baitBonus: 0,
+    hotspotBonus: 0, conditions: [], met: false };
+  var parts = monsterConditionParts(m, locIndex, env, zoneId);
+  var met = parts.every(function (p) { return p.ok; });
+  var bait = BAITS.filter(function (b) { return b.id === (opts.baitId || s.bait); })[0] || BAITS[0];
+  var baitBonus = bait.rare * 0.006;              // Mồi Bụi Sao: +0,30 điểm %
+  var hotBonus = opts.hotspotHit ? 0.004 : 0;     // ổ cá: +0,40 điểm %
+  var bonus = Math.min(MONSTER_BONUS_CAP, baitBonus + hotBonus);
+  return { monster: m, monsterId: m.id, met: met, conditions: parts,
+    base: m.chance, baitBonus: baitBonus, hotspotBonus: hotBonus,
+    bonus: bonus, chance: met ? m.chance + bonus : 0 };
+}
+function makeMonsterResult(m, rng, zoneId) {
+  var size = Math.round((m.sizeMin + Math.pow(rng(), 1.4) * (m.sizeMax - m.sizeMin)) * 10) / 10;
+  return { type: 'monster', zone: zoneId || m.zone, monsterId: m.id,
+    monster: m, name: m.name, loc: m.loc,
+    fish: { sp: 'thuyquai-' + m.id, monsterId: m.id, monster: true,
+      zone: zoneId || m.zone, size: size, kg: kgOf(size), variant: '',
+      price: 0, exp: m.rewards.exp, growth: 0, name: '' } };
+}
+
+/* ---------- Ngoại hình ----------
+   Id chốt với art; mặc định sở hữu sẵn. Chỉ là đồ đẹp: không chỉ số,
+   không bắt buộc, giá xu hoặc vỏ sò ở mức vài buổi câu. */
+var COSMETICS = [
+  { id: 'ao-teal', slot: 'shirt', name: 'Áo Xanh Ngọc', price: 0, currency: 'coins', def: true },
+  { id: 'ao-do', slot: 'shirt', name: 'Áo Đỏ Gạch', price: 1200, currency: 'coins' },
+  { id: 'ao-vang', slot: 'shirt', name: 'Áo Vàng Nắng', price: 4500, currency: 'coins' },
+  { id: 'ao-tim', slot: 'shirt', name: 'Áo Tím Chiều', price: 18, currency: 'shells' },
+  { id: 'ao-hong', slot: 'shirt', name: 'Áo Hồng Sen', price: 12000, currency: 'coins' },
+  { id: 'mu-rom', slot: 'hat', name: 'Mũ Rơm', price: 0, currency: 'coins', def: true },
+  { id: 'mu-do', slot: 'hat', name: 'Mũ Đỏ', price: 900, currency: 'coins' },
+  { id: 'mu-xanh', slot: 'hat', name: 'Mũ Xanh Biển', price: 3200, currency: 'coins' },
+  { id: 'mu-tim', slot: 'hat', name: 'Mũ Tím Trăng', price: 15, currency: 'shells' },
+  { id: 'meo-trong', slot: 'cat', name: 'Mochi Tự Nhiên', price: 0, currency: 'coins', def: true },
+  { id: 'khan-do', slot: 'cat', name: 'Khăn Đỏ Cho Mochi', price: 1500, currency: 'coins' },
+  { id: 'khan-xanh', slot: 'cat', name: 'Khăn Xanh Cho Mochi', price: 5200, currency: 'coins' },
+  { id: 'vong-chuong', slot: 'cat', name: 'Vòng Chuông Mochi', price: 22, currency: 'shells' },
+  { id: 'phao-go', slot: 'bobber', name: 'Phao Gỗ', price: 0, currency: 'coins', def: true },
+  { id: 'phao-do', slot: 'bobber', name: 'Phao Đỏ', price: 700, currency: 'coins' },
+  { id: 'phao-sen', slot: 'bobber', name: 'Phao Hoa Sen', price: 14, currency: 'shells' },
+  { id: 'phao-trang', slot: 'bobber', name: 'Phao Ánh Trăng', price: 26, currency: 'shells' }
+];
+var COSMETIC_SLOTS = [
+  { id: 'shirt', name: 'Áo' }, { id: 'hat', name: 'Mũ' },
+  { id: 'cat', name: 'Mochi' }, { id: 'bobber', name: 'Phao' }
+];
+function cosmeticOf(id) {
+  return COSMETICS.filter(function (x) { return x.id === id; })[0] || null;
+}
+
+/* ---------- Trạng thái v13 + dọn save ---------- */
+function newV13() {
+  return {
+    castSeq: 0, resolvedCasts: [],
+    streak: { clean: 0, best: 0, perfectTotal: 0 },
+    hotspots: {}, hotspotNextAt: {},
+    monsters: {}, trophies: [], pendingBabies: [],
+    visitor: null,
+    cosmetics: { owned: COSMETICS.filter(function (c) { return c.def; })
+        .map(function (c) { return c.id; }),
+      equipped: { shirt: 'ao-teal', hat: 'mu-rom', cat: 'meo-trong', bobber: 'phao-go' } },
+    tankLayout: {},
+    tankFeed: { until: 0, pelletsLeft: 0, foodPerPellet: 0 }
+  };
+}
+function v13Int(x, lo, hi) {
+  x = Math.floor(+x);
+  return isFinite(x) ? clamp(x, lo, hi === undefined ? 1e9 : hi) : lo;
+}
+function v13of(s) {
+  if (!s.v13 || typeof s.v13 !== 'object' || Array.isArray(s.v13)) s.v13 = newV13();
+  var v = s.v13, d = newV13();
+  Object.keys(d).forEach(function (k) { if (v[k] === undefined) v[k] = d[k]; });
+  v.castSeq = v13Int(v.castSeq, 0);
+  v.resolvedCasts = (Array.isArray(v.resolvedCasts) ? v.resolvedCasts : [])
+    .filter(function (x) { return typeof x === 'string'; }).slice(-60);
+  if (!v.streak || typeof v.streak !== 'object') v.streak = d.streak;
+  v.streak.clean = v13Int(v.streak.clean, 0);
+  v.streak.best = Math.max(v.streak.clean, v13Int(v.streak.best, 0));
+  v.streak.perfectTotal = v13Int(v.streak.perfectTotal, 0);
+  if (!v.hotspots || typeof v.hotspots !== 'object') v.hotspots = {};
+  if (!v.hotspotNextAt || typeof v.hotspotNextAt !== 'object') v.hotspotNextAt = {};
+  Object.keys(v.hotspots).forEach(function (k) {
+    var h = v.hotspots[k];
+    if (!h || typeof h !== 'object' || !LOCATIONS[+k] || !WATER_ZONES[h.zone] ||
+        !isFinite(+h.x) || !isFinite(+h.expiresAt) || !(h.castsLeft > 0)) {
+      delete v.hotspots[k]; return;
+    }
+    h.loc = +k; h.x = clamp(+h.x, 0, 1); h.y = clamp(isFinite(+h.y) ? +h.y : 0.5, 0, 1);
+    h.radius = HOTSPOT.radius; h.castsLeft = v13Int(h.castsLeft, 1, HOTSPOT.castsMax);
+  });
+  if (!v.monsters || typeof v.monsters !== 'object') v.monsters = {};
+  Object.keys(v.monsters).forEach(function (id) {
+    if (!MONSTER_BY_ID[id] || !v.monsters[id] || typeof v.monsters[id] !== 'object') {
+      delete v.monsters[id]; return;
+    }
+    var r = v.monsters[id];
+    ['seen', 'caught', 'snapped', 'escaped'].forEach(function (k) { r[k] = v13Int(r[k], 0); });
+    r.bestSize = isFinite(+r.bestSize) ? Math.max(0, +r.bestSize) : 0;
+    r.fastest = isFinite(+r.fastest) && +r.fastest > 0 ? +r.fastest : 0;
+    r.lastCaughtAt = v13Int(r.lastCaughtAt, 0, 9e15);
+  });
+  var trophyIds = MONSTERS.map(function (m) { return m.trophy.id; });
+  v.trophies = (Array.isArray(v.trophies) ? v.trophies : []).filter(function (id, i, a) {
+    return trophyIds.indexOf(id) >= 0 && a.indexOf(id) === i;
+  });
+  /* v13 QA: đã bắt được là chắc chắn có cúp — tự khôi phục nếu save
+     thiếu (bản chụp/đồng bộ dở), không để sổ hiện Bắt 1 mà chưa có cúp. */
+  MONSTERS.forEach(function (m) {
+    if (v.monsters[m.id] && v.monsters[m.id].caught > 0 &&
+        v.trophies.indexOf(m.trophy.id) < 0) v.trophies.push(m.trophy.id);
+  });
+  v.pendingBabies = (Array.isArray(v.pendingBabies) ? v.pendingBabies : [])
+    .filter(function (p) {
+      return p && MONSTER_BY_ID[p.monsterId] && p.fish && typeof p.fish === 'object';
+    });
+  if (v.visitor && (typeof v.visitor !== 'object' ||
+      typeof v.visitor.date !== 'string' || !LOCATIONS[v.visitor.loc] ||
+      ['order', 'gift'].indexOf(v.visitor.kind) < 0 ||
+      (v.visitor.kind === 'order' && !SPECIES_BY_ID[v.visitor.sp]) ||
+      !VILLAGE_FOLK[v.visitor.folk])) v.visitor = null;
+  if (!v.cosmetics || typeof v.cosmetics !== 'object') v.cosmetics = d.cosmetics;
+  v.cosmetics.owned = (Array.isArray(v.cosmetics.owned) ? v.cosmetics.owned : [])
+    .filter(function (id, i, a) { return cosmeticOf(id) && a.indexOf(id) === i; });
+  COSMETICS.forEach(function (c) {
+    if (c.def && v.cosmetics.owned.indexOf(c.id) < 0) v.cosmetics.owned.push(c.id);
+  });
+  if (!v.cosmetics.equipped || typeof v.cosmetics.equipped !== 'object')
+    v.cosmetics.equipped = {};
+  COSMETIC_SLOTS.forEach(function (slot) {
+    var c = cosmeticOf(v.cosmetics.equipped[slot.id]);
+    if (!c || c.slot !== slot.id || v.cosmetics.owned.indexOf(c.id) < 0)
+      v.cosmetics.equipped[slot.id] = d.cosmetics.equipped[slot.id];
+  });
+  if (!v.tankLayout || typeof v.tankLayout !== 'object') v.tankLayout = {};
+  Object.keys(v.tankLayout).forEach(function (id) {
+    var p = v.tankLayout[id];
+    if (!layoutIdKnown(id) || !p || !isFinite(+p.x) || !isFinite(+p.y)) {
+      delete v.tankLayout[id]; return;
+    }
+    v.tankLayout[id] = { x: clamp(+p.x, 0.04, 0.96), y: clamp(+p.y, 0.10, 0.96) };
+  });
+  if (!v.tankFeed || typeof v.tankFeed !== 'object') v.tankFeed = d.tankFeed;
+  v.tankFeed.until = v13Int(v.tankFeed.until, 0, 9e15);
+  v.tankFeed.pelletsLeft = v13Int(v.tankFeed.pelletsLeft, 0, 6);
+  v.tankFeed.foodPerPellet = isFinite(+v.tankFeed.foodPerPellet)
+    ? clamp(+v.tankFeed.foodPerPellet, 0, 55) : 0;
+  return v;
+}
+function monsterRecordOf(s, id) {
+  var v = v13of(s);
+  if (!v.monsters[id]) v.monsters[id] = { seen: 0, caught: 0, snapped: 0,
+    escaped: 0, bestSize: 0, fastest: 0, lastCaughtAt: 0 };
+  return v.monsters[id];
+}
+
+/* ---------- Ổ cá động: xuất hiện / trúng / tan ----------
+   App gọi ensureHotspot mỗi khung cũng được: chỉ tung xúc xắc khi tới
+   giờ kiểm tra (mỗi ~1 phút, 50%), ổ sống 5 phút hoặc 3-5 lượt phao
+   trúng rồi tan và nghỉ 2,5 phút — không farm vô hạn. Tọa độ chuẩn hóa:
+   x 0..1 trên dải quăng (cùng hệ với zoneForX), y 0..1 trong mặt nước. */
+function peekHotspot(s, locIndex, now) {
+  var v = v13of(s), h = v.hotspots[locIndex];
+  if (!h) return null;
+  if (now !== undefined && (now >= h.expiresAt || h.castsLeft <= 0)) {
+    delete v.hotspots[locIndex];
+    v.hotspotNextAt[locIndex] = h.expiresAt + HOTSPOT.cooldownMs;
+    return null;
+  }
+  return h;
+}
+function ensureHotspot(s, locIndex, now, rng) {
+  rng = rng || Math.random; now = now === undefined ? s.lastTick : now;
+  var v = v13of(s), h = peekHotspot(s, locIndex, now);
+  if (h) return h;
+  if (now < (v.hotspotNextAt[locIndex] || 0)) return null;
+  if (rng() >= HOTSPOT.spawnChance) {
+    v.hotspotNextAt[locIndex] = now + HOTSPOT.checkMs;
+    return null;
+  }
+  var r = rng();
+  var zone = r < 0.25 ? 'near' : r < 0.65 ? 'mid' : 'far';
+  var z = WATER_ZONES[zone];
+  var margin = 0.06;
+  h = { id: 'hot-' + locIndex + '-' + now, loc: locIndex, zone: zone,
+    x: Math.round((z.xLo + margin + rng() * (z.xHi - z.xLo - margin * 2)) * 1000) / 1000,
+    y: Math.round((0.3 + rng() * 0.45) * 1000) / 1000,
+    radius: HOTSPOT.radius,
+    castsLeft: HOTSPOT.castsMin +
+      Math.floor(rng() * (HOTSPOT.castsMax - HOTSPOT.castsMin + 1)),
+    spawnedAt: now, expiresAt: now + HOTSPOT.lifeMs };
+  v.hotspots[locIndex] = h;
+  return h;
+}
+/* point: { x, y?, zone? }. Có x thì xét khoảng cách thật (y chỉ xét khi
+   app truyền); không có x thì đành xét trùng vùng. */
+function isHotspotHit(h, point) {
+  if (!h || !point) return false;
+  if (point.x === undefined || point.x === null)
+    return zoneOf(point.zone).id === h.zone;
+  /* v13 QA: người chơi CHỈ điều khiển lực/x (phao luôn rơi một đường
+     mặt nước), y của ổ chỉ để vẽ bọt — xét y là phạt thứ không ai
+     điều khiển được. Đúng x trong bán kính là trúng, bất kể y. */
+  return Math.abs(clamp(+point.x, 0, 1) - h.x) <= h.radius;
+}
+function hotspotInfo(s, locIndex, now) {
+  var h = peekHotspot(s, locIndex, now);
+  if (!h) return null;
+  return { hotspot: h, id: h.id, loc: h.loc, zone: h.zone,
+    zoneName: WATER_ZONES[h.zone].name, x: h.x, y: h.y, radius: h.radius,
+    castsLeft: h.castsLeft, expiresAt: h.expiresAt,
+    secondsLeft: now === undefined ? null : Math.max(0, (h.expiresAt - now) / 1000),
+    text: 'Ổ cá ở ' + WATER_ZONES[h.zone].name.toLowerCase() +
+      ' — quăng trúng bọt nước, còn ' + h.castsLeft + ' lượt' };
+}
+
+/* ---------- Chuẩn bị lượt câu: bóng cá thật ----------
+   prepareCast gọi ĐÚNG MỘT LẦN lúc phao rơi xuống nước. Kết quả (cá
+   đúng loài/cỡ/biến thể, thủy quái, rác, kho báu) cố định từ lúc đó để
+   app vẽ bóng; lúc giật chỉ đọc cast.result, không roll lại.
+
+   Trừ chác, ghi rõ để không mất/trừ hai lần:
+   - Mồi: app giữ hành vi cũ, useBait() lúc quăng. App phải chụp baitId
+     TRƯỚC useBait (viên mồi cuối dùng xong là s.bait tự về giun) rồi
+     truyền opts.baitId; logic tính tỉ lệ theo đúng viên mồi đã quăng.
+   - Buff xưởng: chỉ GIỮ CHỖ (cast.reserved) lúc chuẩn bị. Cá cắn thật
+     thì commitCastBite trừ đúng một lần; thu cần trước khi cắn thì
+     rollbackCast, buff còn nguyên. Manh mối chỉ ghi khi cá lên bờ.
+   - Ổ cá: phao trúng là tính một lượt của ổ ngay lúc phao rơi (kể cả
+     sau đó thu cần), không thì quăng-thu lặp lại là farm ổ vô hạn.
+   opts: { loc, env, rng, now, quality, zone, power, x, y, baitId,
+           hotspot (object|null, mặc định ổ đang có), hotspotHit (bool) } */
+function shadowOf(result) {
+  if (result.type === 'monster')
+    return { kind: 'monster', monsterId: result.monsterId, sp: result.fish.sp,
+      size: result.fish.size, variant: '',
+      scale: clamp(result.fish.size / 150, 1.2, 3.4) };
+  if (result.type === 'fish') {
+    var sp = SPECIES_BY_ID[result.fish.sp];
+    return { kind: 'fish', monsterId: '', sp: result.fish.sp,
+      size: result.fish.size, variant: result.fish.variant || '',
+      rarity: sp ? sp.rarity : 0, pattern: fightPatternOf(sp),
+      scale: clamp(result.fish.size / 55, 0.32, 2.6) };
+  }
+  return { kind: result.type, monsterId: '', sp: '', size: 0, variant: '',
+    scale: 0.5 };
+}
+function prepareCast(s, opts) {
+  opts = opts || {};
+  var rng = opts.rng || Math.random;
+  var now = opts.now === undefined ? s.lastTick : opts.now;
+  var loc = opts.loc === undefined ? s.loc : opts.loc;
+  var env = opts.env || envAt(now);
+  var zone = opts.zone ? zoneOf(opts.zone).id
+    : opts.x !== undefined ? zoneForX(opts.x)
+    : opts.power !== undefined ? zoneForPower(opts.power) : 'mid';
+  var v = v13of(s);
+  var hot = opts.hotspot !== undefined ? opts.hotspot : peekHotspot(s, loc, now);
+  var hit = opts.hotspotHit !== undefined ? !!opts.hotspotHit
+    : isHotspotHit(hot, { x: opts.x, y: opts.y, zone: zone });
+  var hotSnap = null;
+  if (hit && hot) {
+    hot.castsLeft--;
+    hotSnap = { id: hot.id, loc: loc, zone: hot.zone, x: hot.x, y: hot.y,
+      castsLeft: Math.max(0, hot.castsLeft), gone: hot.castsLeft <= 0 };
+    if (hot.castsLeft <= 0 && v.hotspots[loc] === hot) {
+      delete v.hotspots[loc];
+      v.hotspotNextAt[loc] = now + HOTSPOT.cooldownMs;
+    }
+  }
+  var baitId = validBaitId(s, opts.baitId);
+  var flags = buffFlagsOf(s);
+  /* Tính trong đúng ngữ cảnh mồi/nơi của lượt này (đồng bộ, khôi phục
+     ngay): gear() và biteDelay đọc s.bait/s.loc. */
+  var oldBait = s.bait, oldLoc = s.loc, result, delay;
+  s.bait = baitId; s.loc = loc;
+  try {
+    result = rollCatchCore(s, loc, env, rng, opts.quality || 0,
+      { zone: zone, hotspotHit: hit, buffs: flags, monsters: true, baitId: baitId });
+    delay = biteDelay(s, env, rng, opts.quality || 0, { zone: zone, hotspotHit: hit });
+  } finally { s.bait = oldBait; s.loc = oldLoc; }
+  return { id: 'cast-' + (++v.castSeq), loc: loc, env: env, zone: zone,
+    quality: opts.quality || 0, x: opts.x === undefined ? null : clamp(+opts.x, 0, 1),
+    y: opts.y === undefined ? null : clamp(+opts.y, 0, 1), baitId: baitId,
+    hotspotHit: hit, hotspot: hotSnap, biteDelay: delay,
+    result: result, shadow: shadowOf(result), reserved: flags,
+    committed: false, rolledBack: false, resolved: false, hook: null,
+    createdAt: now };
+}
+function validBaitId(s, id) {
+  return BAITS.some(function (b) { return b.id === id; }) ? id : s.bait;
+}
+/* Cá cắn thật: trừ buff đã giữ chỗ đúng một lần, ghi "đã gặp" thủy quái.
+   Gọi lại (khung hình lặp, popup) chỉ trả duplicate. */
+function commitCastBite(s, cast, now) {
+  if (!cast || cast.rolledBack) return { ok: false, why: 'Lượt câu này đã thu cần' };
+  if (cast.committed) return { ok: true, duplicate: true, cast: cast };
+  cast.committed = true;
+  cast.buffsUsed = consumeCastBuffs(s, cast.reserved, cast.result.type);
+  if (cast.result.type === 'monster')
+    monsterRecordOf(s, cast.result.monsterId).seen++;
+  return { ok: true, duplicate: false, cast: cast, buffsUsed: cast.buffsUsed };
+}
+/* Thu cần trước khi cắn: buff còn nguyên (ổ cá đã tính lượt lúc phao
+   rơi, mồi đã trừ lúc quăng như cũ). Đã cắn rồi thì không rollback được. */
+function rollbackCast(s, cast) {
+  if (!cast) return { ok: false, why: 'Không có lượt câu' };
+  if (cast.committed) return { ok: false, why: 'Cá cắn rồi, không thu lại được nữa' };
+  cast.rolledBack = true;
+  return { ok: true, cast: cast, buffsKept: cast.reserved };
+}
+/* App báo thời gian phản ứng (giây từ lúc cắn tới lúc giật) đúng một lần */
+function noteHook(s, cast, reaction) {
+  if (!cast) return hookQuality(reaction);
+  if (cast.hook) return Object.assign({ duplicate: true }, cast.hook);
+  cast.hook = hookQuality(reaction);
+  if (cast.hook.perfect) v13of(s).streak.perfectTotal++;
+  return cast.hook;
+}
+function streakInfo(s) {
+  var st = v13of(s).streak;
+  return { clean: st.clean, best: st.best, perfectTotal: st.perfectTotal,
+    nextMilestone: (Math.floor(st.clean / 5) + 1) * 5 };
+}
+function streakReward(streak, locIndex) {
+  var pm = LOCATIONS[locIndex] ? LOCATIONS[locIndex].priceMul : 1;
+  return { streak: streak, coins: Math.round((60 + streak * 8) * pm),
+    exp: 20 + streak * 2,
+    shells: streak % 20 === 0 ? 2 : streak % 10 === 0 ? 1 : 0 };
+}
+function monsterBabyFish(m, now) {
+  return { sp: 'thuyquai-' + m.id + '-con', monsterId: m.id, monsterBaby: true,
+    size: Math.round(m.sizeMin * 0.22 * 10) / 10,
+    kg: kgOf(Math.round(m.sizeMin * 0.22 * 10) / 10), variant: '',
+    price: Math.round(1800 * LOCATIONS[m.loc].priceMul), exp: 0,
+    growth: 0, name: m.babyName, bornAt: now || 0 };
+}
+function hasMonsterBaby(s, id) {
+  return s.tank.fish.some(function (f) { return f.monsterBaby && f.monsterId === id; }) ||
+    v13of(s).pendingBabies.some(function (p) { return p.monsterId === id; });
+}
+/* Chốt kết quả một lượt ĐÚNG MỘT LẦN (id lượt nằm trong save nên tải
+   lại/popup gọi lại cũng không cộng trùng).
+   outcome: 'caught' | 'snapped' | 'escaped' | 'missed' (cắn mà không
+   giật kịp) | 'retrieved'. Rác/kho báu cứ báo 'caught', logic tự hiểu
+   theo cast.result.type và KHÔNG cộng xu/EXP của chúng (applyCatch cũ
+   của app làm việc đó). Cá thường cũng vậy: sổ/giỏ/EXP cá là việc cũ.
+   Hàm này chỉ lo: chuỗi sạch + thưởng mốc, và toàn bộ thủy quái (sổ,
+   xu/EXP/vỏ sò, cúp, con con/chờ nhận) — app không cộng lại phần đó.
+   opts: { now, fight } (fight để ghi kỷ lục thời gian thủy quái). */
+function resolveCastOutcome(s, cast, outcome, opts) {
+  opts = opts || {};
+  var now = opts.now === undefined ? s.lastTick : opts.now;
+  var v = v13of(s);
+  if (!cast || !cast.id || !cast.result)
+    return { ok: false, why: 'Không có lượt câu', streak: streakInfo(s) };
+  if (cast.resolved || v.resolvedCasts.indexOf(cast.id) >= 0)
+    return { ok: false, duplicate: true, why: 'Lượt này chốt rồi',
+      streak: streakInfo(s), monster: null, milestone: null, levelUps: 0 };
+  if (outcome === 'retrieved') {
+    var rb = rollbackCast(s, cast);
+    if (rb.ok) {
+      cast.resolved = true;
+      v.resolvedCasts = v.resolvedCasts.concat(cast.id).slice(-60);
+    }
+    return { ok: rb.ok, retrieved: true, streak: streakInfo(s),
+      monster: null, milestone: null, levelUps: 0 };
+  }
+  if (!cast.committed) commitCastBite(s, cast, now);   // cắn rồi mới có kết quả
+  cast.resolved = true;
+  v.resolvedCasts = v.resolvedCasts.concat(cast.id).slice(-60);
+  var type = cast.result.type, levelUps = 0, milestone = null, monster = null;
+  var clean = outcome === 'caught' && (type === 'fish' || type === 'monster');
+  if (clean) {
+    v.streak.clean++;
+    v.streak.best = Math.max(v.streak.best, v.streak.clean);
+    if (v.streak.clean % 5 === 0) {
+      milestone = streakReward(v.streak.clean, cast.loc);
+      addCoins(s, milestone.coins); addShells(s, milestone.shells);
+      levelUps += addExp(s, milestone.exp);
+    }
+  } else if (['snapped', 'escaped', 'missed'].indexOf(outcome) >= 0) {
+    v.streak.clean = 0;                    // hụt/đứt/thoát chỉ mất chuỗi
+  }                                        // rác/kho báu: chuỗi đứng yên
+  if (type === 'monster') {
+    var m = MONSTER_BY_ID[cast.result.monsterId];
+    var rec = monsterRecordOf(s, m.id);
+    if (outcome === 'caught') {
+      var first = rec.caught === 0;
+      rec.caught++;
+      rec.bestSize = Math.max(rec.bestSize, cast.result.fish.size);
+      var secs = opts.fight && opts.fight.time ? Math.round(opts.fight.time * 10) / 10 : 0;
+      if (secs && (!rec.fastest || secs < rec.fastest)) rec.fastest = secs;
+      rec.lastCaughtAt = now;
+      var coins = first ? m.rewards.coins : Math.round(m.rewards.coins * 0.4);
+      var exp = first ? m.rewards.exp : Math.round(m.rewards.exp * 0.5);
+      var shells = first ? m.rewards.shells : Math.ceil(m.rewards.shells * 0.25);
+      var trophy = null;
+      if (v.trophies.indexOf(m.trophy.id) < 0) { v.trophies.push(m.trophy.id); trophy = m.trophy; }
+      /* Con con: mỗi thủy quái một con. Bể đầy thì nằm ở hàng chờ nhận,
+         không bao giờ mất im lặng; đã có con rồi thì bắt lại được thêm
+         xu thay vì con thứ hai. */
+      var baby = null, pending = null, babyCoins = 0;
+      if (hasMonsterBaby(s, m.id)) babyCoins = Math.round(m.rewards.coins * 0.15);
+      else if (s.tank.fish.length < tankCap(s.tank.level)) {
+        baby = monsterBabyFish(m, now); s.tank.fish.push(baby);
+      } else {
+        pending = { monsterId: m.id, fish: monsterBabyFish(m, now), at: now };
+        v.pendingBabies.push(pending);
+      }
+      addCoins(s, coins + babyCoins); addShells(s, shells);
+      levelUps += addExp(s, exp);
+      bump(s, 'monster');
+      monster = { monsterId: m.id, monster: m, outcome: 'caught', first: first,
+        size: cast.result.fish.size, kg: cast.result.fish.kg, seconds: secs,
+        coins: coins + babyCoins, exp: exp, shells: shells, trophy: trophy,
+        baby: baby, pendingBaby: pending, record: rec };
+    } else {
+      if (outcome === 'snapped') rec.snapped++; else rec.escaped++;
+      monster = { monsterId: m.id, monster: m, outcome: outcome,
+        size: cast.result.fish.size, record: rec };
+    }
+  }
+  return { ok: true, duplicate: false, outcome: outcome, type: type,
+    streak: streakInfo(s), milestone: milestone, monster: monster,
+    levelUps: levelUps };
+}
+function claimPendingMonsterBaby(s, monsterId) {
+  var v = v13of(s);
+  var i = monsterId
+    ? v.pendingBabies.findIndex(function (p) { return p.monsterId === monsterId; })
+    : (v.pendingBabies.length ? 0 : -1);
+  if (i < 0) return { ok: false, why: 'Không có thủy quái con nào đang chờ' };
+  if (s.tank.fish.length >= tankCap(s.tank.level))
+    return { ok: false, why: 'Bể đầy rồi — nâng bể hoặc dọn một chỗ nhé',
+      pending: v.pendingBabies[i] };
+  var p = v.pendingBabies.splice(i, 1)[0];
+  s.tank.fish.push(p.fish);
+  return { ok: true, fish: p.fish, monsterId: p.monsterId,
+    monster: MONSTER_BY_ID[p.monsterId], pendingLeft: v.pendingBabies.length };
+}
+/* Sổ thủy quái cho UI: điều kiện đúng nguyên văn, gặp/bắt/đứt/thoát,
+   kỷ lục, cúp, con con, và đồ hiện tại có kham nổi không. */
+function monsterBook(s, env) {
+  var v = v13of(s), g = gear(s);
+  return MONSTERS.map(function (m) {
+    var rec = v.monsters[m.id] || { seen: 0, caught: 0, snapped: 0, escaped: 0,
+      bestSize: 0, fastest: 0, lastCaughtAt: 0 };
+    var ratio = m.requiredPower / Math.max(0.2, g.power);
+    return { monster: m, id: m.id, name: m.name, loc: m.loc,
+      location: LOCATIONS[m.loc], zone: m.zone, zoneName: WATER_ZONES[m.zone].name,
+      unlocked: locUnlocked(s, m.loc), chance: m.chance,
+      conditionText: m.conditionText, hint: m.hint, desc: m.desc,
+      conditionsNow: env ? monsterConditionParts(m, s.loc, env, m.zone) : null,
+      record: rec, seen: rec.seen, caught: rec.caught, snapped: rec.snapped,
+      escaped: rec.escaped, bestSize: rec.bestSize, fastest: rec.fastest,
+      trophy: m.trophy, trophyOwned: v.trophies.indexOf(m.trophy.id) >= 0,
+      babyInTank: s.tank.fish.some(function (f) {
+        return f.monsterBaby && f.monsterId === m.id; }),
+      babyPending: v.pendingBabies.some(function (p) { return p.monsterId === m.id; }),
+      requiredPower: m.requiredPower, playerPower: Math.round(g.power * 100) / 100,
+      gearVerdict: ratio > 1.35 ? 'weak' : ratio > 0.95 ? 'risky'
+        : ratio > 0.62 ? 'fit' : 'strong',
+      gearText: ratio > 1.35 ? 'Đồ hiện tại gần như chắc đứt dây'
+        : ratio > 0.95 ? 'Đồ hiện tại hơi đuối, kéo phải thật khéo'
+        : ratio > 0.62 ? 'Đồ hiện tại kham được' : 'Đồ hiện tại dư sức' };
+  });
+}
+/* Một chỗ để app hỏi bất kỳ con nào trong bể là gì, bán/giống được không.
+   Thủy quái con: KHÔNG bán, KHÔNG nhân giống (breedPairs tự bỏ qua vì
+   không phải 72 loài), vẫn ăn/lớn/sinh xu bể/điểm triển lãm như cá. */
+function tankFishInfo(f) {
+  if (!f) return null;
+  if (f.monsterBaby && MONSTER_BY_ID[f.monsterId]) {
+    var m = MONSTER_BY_ID[f.monsterId];
+    return { kind: 'monsterBaby', fish: f, sp: f.sp, monsterId: m.id, monster: m,
+      species: null, speciesName: m.babyName, name: f.name || m.babyName,
+      loc: m.loc, canSell: false, canBreed: false,
+      sellWhy: 'Thủy quái con là con cưng, không bán được' };
+  }
+  var sp = SPECIES_BY_ID[f.sp] || null;
+  return { kind: 'fish', fish: f, sp: f.sp, monsterId: '', monster: null,
+    species: sp, speciesName: sp ? sp.name : f.sp,
+    name: f.name || (sp ? sp.name : f.sp), loc: sp ? sp.loc : 0,
+    canSell: !!sp, canBreed: !!sp, sellWhy: '' };
+}
+
+/* ---------- NPC ghé cầu mỗi ngày ----------
+   Mỗi ngày thật một người trong VILLAGE_FOLK ghé một nơi đã mở, xác định
+   theo ngày (sinh một lần rồi lưu, mở lại game vẫn đúng người đó; lên
+   cấp giữa ngày không đổi khách). Hoặc đơn đặc biệt giao bằng cá thật
+   trong giỏ (loài Thường/Khá của nơi đó), hoặc món quà nhỏ — và luôn
+   kèm manh mối thủy quái của nơi đang ghé, đúng điều kiện nguyên văn.
+   Xong là xong trong ngày, không nhận lặp; bỏ một ngày không phạt gì. */
+function ensureDailyVisitor(s, now) {
+  now = now === undefined ? s.lastTick : now;
+  var v = v13of(s), key = dateKey(now);
+  if (v.visitor && v.visitor.date === key) return v.visitor;
+  var seed = 0;
+  ('visitor-' + key).split('').forEach(function (c) {
+    seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
+  });
+  var rng = seededRng(seed);
+  var open = unlockedLocs(s);
+  var loc = rng() < 0.5 ? open[open.length - 1]
+    : open[Math.floor(rng() * open.length) % open.length];
+  var folk = Math.floor(rng() * VILLAGE_FOLK.length) % VILLAGE_FOLK.length;
+  var out = { date: key, folk: folk, loc: loc, done: false,
+    greeting: Math.floor(rng() * 2) % 2 };
+  if (rng() < 0.58) {
+    var pool = SPECIES.filter(function (sp) { return sp.loc === loc && sp.rarity <= 1; });
+    var sp = pool[Math.floor(rng() * pool.length) % pool.length];
+    out.kind = 'order'; out.sp = sp.id; out.qty = 2 + (rng() < 0.4 ? 1 : 0);
+    out.coins = Math.round(expectedFishPrice(loc, sp.rarity) * out.qty * 2.4 +
+      120 * LOCATIONS[loc].priceMul);
+    out.shells = 3; out.exp = 60 + loc * 25;
+  } else {
+    out.kind = 'gift';
+    var r = rng(), pm = LOCATIONS[open[open.length - 1]].priceMul;
+    if (r < 0.45) { out.giftKind = 'coins'; out.coins = Math.round((140 + rng() * 120) * pm); }
+    else if (r < 0.7) { out.giftKind = 'shells'; out.shells = 3; }
+    else {
+      out.giftKind = 'bait';
+      out.baitId = ['tom', 'sau', 'gia'][Math.min(2, Math.floor(loc / 2))];
+      out.baitN = 10;
+    }
+    out.exp = 25 + loc * 10;
+  }
+  v.visitor = out;
+  return out;
+}
+function dailyVisitorInfo(s, now) {
+  var vis = ensureDailyVisitor(s, now);
+  var folk = VILLAGE_FOLK[vis.folk], m = MONSTERS[vis.loc];
+  var order = null, gift = null, lines = [folk.greetings[vis.greeting] || folk.greetings[0]];
+  if (vis.kind === 'order') {
+    var sp = SPECIES_BY_ID[vis.sp];
+    var have = s.basket.filter(function (f) { return f.sp === vis.sp; }).length;
+    order = { sp: vis.sp, species: sp, qty: vis.qty, have: Math.min(have, vis.qty),
+      total: have, ready: have >= vis.qty && !vis.done,
+      reward: { coins: vis.coins, shells: vis.shells, exp: vis.exp } };
+    lines.push(vis.done ? 'Cá tươi lắm, cảm ơn cần thủ nhé!'
+      : 'Hôm nay cần ' + vis.qty + ' con ' + sp.name + ' ở ' + LOCATIONS[vis.loc].name +
+        ', có thì giao ngay tại cầu nhé.');
+  } else {
+    gift = { kind: vis.giftKind, coins: vis.coins || 0, shells: vis.shells || 0,
+      baitId: vis.baitId || '', baitN: vis.baitN || 0, exp: vis.exp,
+      bait: vis.baitId ? BAITS.filter(function (b) { return b.id === vis.baitId; })[0] : null };
+    lines.push(vis.done ? 'Quà nhỏ thôi, câu vui nhé!'
+      : 'Ghé cầu chơi, có món quà nhỏ cho cần thủ đây.');
+  }
+  lines.push('Nghe nói ' + m.name + ' chỉ ra ở ' + m.conditionText + '. ' + m.hint);
+  return { visitor: vis, date: vis.date, folk: folk, name: folk.name,
+    portrait: folk.portrait, loc: vis.loc, location: LOCATIONS[vis.loc],
+    kind: vis.kind, done: !!vis.done, dialogue: lines,
+    hint: { monsterId: m.id, monsterName: m.name, monster: m,
+      conditionText: m.conditionText, text: lines[lines.length - 1] },
+    order: order, gift: gift,
+    actionable: !vis.done && (vis.kind === 'gift' || (order && order.ready)) };
+}
+function claimVisitorGift(s, now) {
+  var info = dailyVisitorInfo(s, now);
+  if (info.kind !== 'gift') return { ok: false, why: 'Hôm nay khách nhờ câu cá, không có quà' };
+  if (info.done) return { ok: false, why: 'Nhận quà hôm nay rồi, mai lại có người ghé' };
+  info.visitor.done = true;
+  var g = info.gift;
+  if (g.coins) addCoins(s, g.coins);
+  if (g.shells) addShells(s, g.shells);
+  if (g.baitId) s.baits[g.baitId] = (s.baits[g.baitId] || 0) + g.baitN;
+  var ups = addExp(s, g.exp);
+  return { ok: true, gift: g, coins: g.coins, shells: g.shells,
+    baitId: g.baitId, baitN: g.baitN, exp: g.exp, levelUps: ups, info: dailyVisitorInfo(s, now) };
+}
+function deliverVisitorOrder(s, now) {
+  var info = dailyVisitorInfo(s, now);
+  if (info.kind !== 'order') return { ok: false, why: 'Hôm nay khách không đặt cá' };
+  if (info.done) return { ok: false, why: 'Đơn hôm nay giao rồi, mai lại có người ghé' };
+  if (!info.order.ready)
+    return { ok: false, why: 'Chưa đủ cá: cần ' + info.order.qty + ' con ' +
+      info.order.species.name + ', giỏ có ' + info.order.total, info: info };
+  /* Giao con thường/rẻ trước, cùng luật đơn làng: không nuốt cá biến thể */
+  var idx = [];
+  s.basket.forEach(function (f, i) { if (f.sp === info.order.sp) idx.push(i); });
+  idx.sort(function (a, b) {
+    return (!!s.basket[a].variant - !!s.basket[b].variant) ||
+      baseSellPrice(s, s.basket[a]) - baseSellPrice(s, s.basket[b]);
+  });
+  var chosen = idx.slice(0, info.order.qty).sort(function (a, b) { return b - a; });
+  var fish = chosen.map(function (i) { return s.basket.splice(i, 1)[0]; });
+  info.visitor.done = true;
+  addCoins(s, info.order.reward.coins); addShells(s, info.order.reward.shells);
+  var ups = addExp(s, info.order.reward.exp);
+  bump(s, 'visitor');
+  return { ok: true, fish: fish, coins: info.order.reward.coins,
+    shells: info.order.reward.shells, exp: info.order.reward.exp,
+    levelUps: ups, info: dailyVisitorInfo(s, now) };
+}
+
+/* ---------- Ngoại hình: mua / mặc ---------- */
+function cosmeticsList(s, slot) {
+  var v = v13of(s);
+  return COSMETICS.filter(function (c) { return !slot || c.slot === slot; })
+    .map(function (c) {
+      var owned = v.cosmetics.owned.indexOf(c.id) >= 0;
+      var have = c.currency === 'shells' ? v8of(s).shells : s.coins;
+      return { item: c, id: c.id, slot: c.slot, name: c.name, price: c.price,
+        currency: c.currency, owned: owned,
+        equipped: v.cosmetics.equipped[c.slot] === c.id,
+        affordable: owned || have >= c.price };
+    });
+}
+function equippedCosmetics(s) {
+  var eq = v13of(s).cosmetics.equipped, out = {};
+  COSMETIC_SLOTS.forEach(function (slot) { out[slot.id] = eq[slot.id]; });
+  return out;
+}
+function buyCosmetic(s, id) {
+  var v = v13of(s), c = cosmeticOf(id);
+  if (!c) return { ok: false, why: 'Không có món này' };
+  if (v.cosmetics.owned.indexOf(id) >= 0) return equipCosmetic(s, id);
+  if (c.currency === 'shells') {
+    if (v8of(s).shells < c.price)
+      return { ok: false, why: 'Chưa đủ vỏ sò', need: c.price, have: v8of(s).shells };
+    v8of(s).shells -= c.price;
+  } else {
+    if (s.coins < c.price)
+      return { ok: false, why: 'Chưa đủ xu', need: c.price, have: s.coins };
+    s.coins -= c.price;
+  }
+  v.cosmetics.owned.push(id);
+  v.cosmetics.equipped[c.slot] = id;          // mua là mặc luôn
+  return { ok: true, item: c, bought: true, equipped: equippedCosmetics(s) };
+}
+function equipCosmetic(s, id) {
+  var v = v13of(s), c = cosmeticOf(id);
+  if (!c) return { ok: false, why: 'Không có món này' };
+  if (v.cosmetics.owned.indexOf(id) < 0) return { ok: false, why: 'Chưa có món này' };
+  v.cosmetics.equipped[c.slot] = id;
+  return { ok: true, item: c, bought: false, equipped: equippedCosmetics(s) };
+}
+
+/* ---------- Bể v13: vị trí kéo thả, tên tự gõ, cho ăn tương tác ---------- */
+function layoutIdKnown(id) {
+  return !!decorOf(id) || MONSTERS.some(function (m) { return m.trophy.id === id; });
+}
+/* Vị trí chuẩn hóa trong bể (x 0,04-0,96, y 0,10-0,96; tâm món đồ).
+   Chưa kéo bao giờ thì decorPosition trả null để app dùng bố cục mặc
+   định của nó; kéo rồi là lưu trong save. Cúp thủy quái kéo được như
+   trang trí thường. */
+function setDecorPosition(s, id, x, y) {
+  if (!layoutIdKnown(id)) return { ok: false, why: 'Không có món trang trí này' };
+  if (!isFinite(+x) || !isFinite(+y)) return { ok: false, why: 'Vị trí không hợp lệ' };
+  var p = { x: clamp(+x, 0.04, 0.96), y: clamp(+y, 0.10, 0.96) };
+  v13of(s).tankLayout[id] = p;
+  return { ok: true, id: id, position: p };
+}
+function decorPosition(s, id) {
+  var p = v13of(s).tankLayout[id];
+  return p ? { x: p.x, y: p.y } : null;
+}
+function decorPositions(s) {
+  var out = {}, layout = v13of(s).tankLayout;
+  Object.keys(layout).forEach(function (id) { out[id] = { x: layout[id].x, y: layout[id].y }; });
+  return out;
+}
+function resetDecorPositions(s, id) {
+  var v = v13of(s);
+  if (id) { delete v.tankLayout[id]; return { ok: true, id: id }; }
+  v.tankLayout = {};
+  return { ok: true, id: null };
+}
+/* Tên cá tự gõ: tiếng Việt có dấu giữ nguyên (chuẩn hóa NFC), bỏ ký tự
+   điều khiển, gộp khoảng trắng, tối đa 18 ký tự. Tên ngẫu nhiên cũ
+   (renameFish) giữ nguyên. */
+function cleanFishName(name) {
+  var t = String(name === undefined || name === null ? '' : name);
+  if (t.normalize) t = t.normalize('NFC');
+  t = t.replace(/[\u0000-\u001F\u007F<>]/g, '').replace(/\s+/g, ' ').trim();
+  return Array.from(t).slice(0, 18).join('').trim();
+}
+function setFishName(s, i, name) {
+  var f = s.tank.fish[i];
+  if (!f) return { ok: false, why: 'Không có con cá này trong bể' };
+  var clean = cleanFishName(name);
+  if (!clean) return { ok: false, why: 'Tên trống rồi, gõ vài chữ nhé' };
+  f.name = clean;
+  return { ok: true, name: clean, fish: f };
+}
+/* Cho ăn tương tác: đúng giá và đúng lượng của feedTank cũ (20 xu,
+   no +55), chỉ chia thành 6 viên người chơi tự thả trong 30 giây.
+   Bỏ dở/hết giờ thì phần còn lại tự vào bể, không mất xu oan; nhiệm vụ
+   cho ăn đếm một lần lúc bắt đầu. */
+var TANK_FEED = { coins: 20, food: 55, pellets: 6, sessionMs: 30000 };
+function finishTankFeeding(s) {
+  var f = v13of(s).tankFeed;
+  if (f.pelletsLeft > 0)
+    s.tank.food = clamp(s.tank.food + f.pelletsLeft * f.foodPerPellet, 0, 100);
+  f.until = 0; f.pelletsLeft = 0; f.foodPerPellet = 0;
+  return { ok: true, food: s.tank.food, pelletsLeft: 0 };
+}
+function startTankFeeding(s, now) {
+  now = now === undefined ? s.lastTick : now;
+  var f = v13of(s).tankFeed;
+  if (f.pelletsLeft > 0 && now < f.until)
+    return { ok: false, why: 'Đang cho ăn dở, thả nốt mấy viên đã',
+      pelletsLeft: f.pelletsLeft, until: f.until };
+  if (f.pelletsLeft > 0) finishTankFeeding(s);
+  if (s.coins < TANK_FEED.coins) return { ok: false, why: 'Chưa đủ xu mua thức ăn' };
+  if (s.tank.food > 92) return { ok: false, why: 'Bể đang no rồi' };
+  s.coins -= TANK_FEED.coins;
+  f.until = now + TANK_FEED.sessionMs;
+  f.pelletsLeft = TANK_FEED.pellets;
+  f.foodPerPellet = TANK_FEED.food / TANK_FEED.pellets;
+  bump(s, 'feed');
+  return { ok: true, pelletsLeft: f.pelletsLeft, until: f.until, food: s.tank.food };
+}
+function dropTankFood(s, now, x) {
+  now = now === undefined ? s.lastTick : now;
+  var f = v13of(s).tankFeed;
+  if (!f.pelletsLeft) return { ok: false, why: 'Chưa bắt đầu cho ăn' };
+  if (now >= f.until) {
+    finishTankFeeding(s);
+    return { ok: false, expired: true, why: 'Hết giờ, thức ăn còn lại tự vào bể rồi',
+      food: s.tank.food, pelletsLeft: 0 };
+  }
+  f.pelletsLeft--;
+  s.tank.food = clamp(s.tank.food + f.foodPerPellet, 0, 100);
+  var done = f.pelletsLeft === 0;
+  if (done) { f.until = 0; f.foodPerPellet = 0; }
+  return { ok: true, x: x === undefined ? 0.5 : clamp(+x, 0, 1),
+    pelletsLeft: f.pelletsLeft, food: s.tank.food, done: done };
+}
+
+/* ---------- Badge v13 truy đúng chỗ ----------
+   Chỉ đếm việc bấm được ngay: quà NPC chưa nhận / đơn NPC đã đủ cá, và
+   thủy quái con đang chờ nhận vào bể. Đơn chưa đủ cá không lên badge
+   (không số mồ côi). items nói rõ app phải mở đâu. */
+function v13Badges(s, now) {
+  var v = v13of(s), items = [];
+  var vis = dailyVisitorInfo(s, now);
+  if (vis.actionable) items.push({ kind: 'visitor', count: 1, action: 'visitor',
+    loc: vis.loc, text: vis.kind === 'gift'
+      ? vis.name + ' ghé cầu có quà cho cần thủ'
+      : 'Đủ cá giao cho ' + vis.name + ' rồi' });
+  if (v.pendingBabies.length) items.push({ kind: 'pendingBaby',
+    count: v.pendingBabies.length, action: 'tank',
+    text: 'Thủy quái con đang chờ một chỗ trong bể' });
+  return { total: items.reduce(function (a, x) { return a + x.count; }, 0),
+    visitor: vis.actionable ? 1 : 0, pendingBabies: v.pendingBabies.length,
+    items: items };
+}
+
 /* ---------- Lưu / tải ---------- */
 function serialize(s) { return JSON.stringify(s); }
 function deserialize(text, now) {
@@ -4000,6 +5145,7 @@ function deserialize(text, now) {
      đang thật sự giữ (giỏ/bể/lưới). Con đã bán trước v8 thì sổ cũ không
      có loài của nó nên không bịa ra. */
   v8of(base);
+  v13of(base);   /* v13: save cũ bù khối rỗng, khối hỏng dọn từng phần */
   var held = (base.basket || []).concat(base.tank.fish || []);
   Object.keys(base.nets || {}).forEach(function (k) {
     held = held.concat((base.nets[k] && base.nets[k].fish) || []);
@@ -4093,6 +5239,30 @@ return {
   BREED_NEED:BREED_NEED, breedPairs:breedPairs,
   chooseBreedSpecies:chooseBreedSpecies, clearBreedChoice:clearBreedChoice,
   tankPlan:tankPlan,
+  WATER_ZONES:WATER_ZONES, HOTSPOT:HOTSPOT, FIGHT_PATTERNS:FIGHT_PATTERNS,
+  PERFECT_HOOK:PERFECT_HOOK, MONSTERS:MONSTERS, MONSTER_BY_ID:MONSTER_BY_ID,
+  MONSTER_STAGES:MONSTER_STAGES, MONSTER_BONUS_CAP:MONSTER_BONUS_CAP,
+  COSMETICS:COSMETICS, COSMETIC_SLOTS:COSMETIC_SLOTS, TANK_FEED:TANK_FEED,
+  v13of:v13of, zoneOf:zoneOf, zoneForX:zoneForX, zoneForPower:zoneForPower,
+  fightPatternOf:fightPatternOf, hookQuality:hookQuality, isDaytime:isDaytime,
+  monsterChance:monsterChance, monsterConditionParts:monsterConditionParts,
+  peekHotspot:peekHotspot, ensureHotspot:ensureHotspot,
+  isHotspotHit:isHotspotHit, hotspotInfo:hotspotInfo,
+  shadowOf:shadowOf, prepareCast:prepareCast, commitCastBite:commitCastBite,
+  rollbackCast:rollbackCast, noteHook:noteHook, streakInfo:streakInfo,
+  resolveCastOutcome:resolveCastOutcome,
+  claimPendingMonsterBaby:claimPendingMonsterBaby, monsterBook:monsterBook,
+  tankFishInfo:tankFishInfo, hasMonsterBaby:hasMonsterBaby,
+  ensureDailyVisitor:ensureDailyVisitor, dailyVisitorInfo:dailyVisitorInfo,
+  claimVisitorGift:claimVisitorGift, deliverVisitorOrder:deliverVisitorOrder,
+  cosmeticOf:cosmeticOf, cosmeticsList:cosmeticsList,
+  equippedCosmetics:equippedCosmetics, buyCosmetic:buyCosmetic,
+  equipCosmetic:equipCosmetic,
+  setDecorPosition:setDecorPosition, decorPosition:decorPosition,
+  decorPositions:decorPositions, resetDecorPositions:resetDecorPositions,
+  cleanFishName:cleanFishName, setFishName:setFishName,
+  startTankFeeding:startTankFeeding, dropTankFood:dropTankFood,
+  finishTankFeeding:finishTankFeeding, v13Badges:v13Badges,
   serialize:serialize, deserialize:deserialize
 };
 });

@@ -38,7 +38,7 @@ var layers = null, noiseBuf = null, timer = null, step = 0, unlocked = false;
 var settings = { music: true, sfx: true, musicVol: 80, sfxVol: 80 };
 var LOC_IDS = ['ao', 'suoi', 'hosen', 'song', 'bien', 'trang'];
 var scene = { loc: 0, screen: 'fish', hour: 10, night: false, dusk: false,
-              weather: 'nang', event: null };
+              weather: 'nang', event: null, monster: false };
 var activeLoc = 0;                    // tông đang phát; scene.loc là tông đích
 var lastPlay = {};
 
@@ -271,6 +271,7 @@ var PLACES = [
 function raining() { return scene.weather === 'mua'; }
 function musicLevel() {
   var v = scene.screen === 'tank' ? 0.34 : (scene.screen === 'fish' ? 0.5 : 0.42);
+  if (scene.monster) v *= 0.72;
   if (scene.night) v *= 0.92;
   if (raining()) v *= 0.9;
   return v * volumeFactor('musicVol');
@@ -288,7 +289,7 @@ function applySceneAudio(tc) {
   var t = ctx.currentTime, k = tc || 0.7, p = PLACES[scene.loc];
   var tank = scene.screen === 'tank', fish = scene.screen === 'fish';
   function to(param, v) { param.cancelScheduledValues(t); param.setTargetAtTime(v, t, k); }
-  to(musicFilter.frequency, tank ? 1500 : raining() ? 3100 :
+  to(musicFilter.frequency, scene.monster ? 1200 : tank ? 1500 : raining() ? 3100 :
      scene.night ? 3700 : scene.dusk ? 4800 : scene.weather === 'may' ? 5400 : 6500);
   if (settings.music) to(musicGain.gain, musicLevel());
   to(layers.water.g.gain, tank ? 0.075 : p.water * (fish ? 1 : 0.55) * (raining() ? 1.15 : 1));
@@ -473,7 +474,26 @@ var SFX = {
   treasure: function (t) {                              // rương kêu cót két, xu trào ra
     tone(96, t, 0.3, 0.08, 'triangle', null, 74);
     wood(130, t + 0.22, 0.11);
-    coinBurst(t + 0.3, 8, 0.05); bell(midi(79), t + 0.34, 1.0, 0.07); }
+    coinBurst(t + 0.3, 8, 0.05); bell(midi(79), t + 0.34, 1.0, 0.07); },
+
+  /* --- v13: trầm, ít tiếng, không rát tai --- */
+  hotspot: function (t) { for (var i=0;i<4;i++) bubbleAt(t+i*0.09,0.045);
+    bell(midi(79),t+0.12,0.8,0.045); },
+  perfectHook: function (t) { arp([76,81,88],t,0.06,0.075,'bell'); splashAt(t,0.08,900); },
+  streak: function (t) { arp([72,76,79,84],t,0.08,0.065,'bell'); coinBurst(t+0.28,3,0.035); },
+  visitor: function (t) { wood(196,t,0.07); pluck(midi(69),t+0.1,0.07); pluck(midi(76),t+0.24,0.065); },
+  monsterAppear: function (t) { tone(55,t,1.8,0.13,'sine',null,41,0.25);
+    tone(82.5,t+0.1,1.5,0.07,'triangle',null,62,0.2); noise(t,1.1,0.07,240); splashAt(t+0.35,0.10,420); },
+  monsterStage: function (t,o) { var n=clamp((o&&o.stage)||0,0,4);
+    tone(midi(38+n*2),t,0.9,0.10,'sine',null,midi(34+n*2),0.08); noise(t,0.55,0.055,320);
+    if(n>=3) bell(midi(62+n*3),t+0.18,0.9,0.035); },
+  monsterThrash: function (t) { splashAt(t,0.11,430); tone(65,t,0.5,0.07,'sine',null,49); },
+  monsterCatch: function (t) { [36,43,48,55,60].forEach(function(m,i){tone(midi(m),t+i*0.13,1.7,0.075,'sine',null,null,0.1);});
+    arp([67,72,76,79,84],t+0.45,0.13,0.07,'bell'); splashAt(t,0.12,520); coinBurst(t+0.9,5,0.04); },
+  monsterSnap: function (t) { noise(t,0.12,0.10,1800,'bandpass',null,500);
+    tone(98,t,0.8,0.10,'triangle',null,49); splashAt(t+0.15,0.12,400); },
+  monsterEscape: function (t) { tone(73,t,1.1,0.09,'sine',null,41,0.12); noise(t,0.9,0.05,280); },
+  tankPellet: function (t) { plopAt(t,0.055); bubbleAt(t+0.12,0.035); }
 };
 /* Chặn cùng một tiếng dồn dập (kéo dây, cảnh báo, bấm nhanh) cho khỏi rát */
 var MIN_GAP = { reel: 70, tap: 35, tick: 60, plip: 80, warning: 250, splash: 90,
@@ -482,7 +502,8 @@ var MIN_GAP = { reel: 70, tap: 35, tick: 60, plip: 80, warning: 250, splash: 90,
 var DUCK = { legendary: [0.4, 1.2], rainbow: [0.5, 1.0], level: [0.55, 0.8],
   setDone: [0.55, 0.9], exhibition: [0.55, 1.0], unlock: [0.55, 1.0],
   seasonNew: [0.5, 1.2], reputation: [0.65, 0.7], record: [0.65, 0.7],
-  travel: [0.7, 0.7], clueDone: [0.7, 0.7], treasure: [0.65, 0.8] };
+  travel: [0.7, 0.7], clueDone: [0.7, 0.7], treasure: [0.65, 0.8],
+  monsterAppear: [0.35, 1.4], monsterCatch: [0.4, 1.4], monsterSnap: [0.55, 0.8] };
 
 /* ----- nhạc nền: đệm hợp âm + chuông giai điệu + gảy rải ----- */
 function musicStep() {
@@ -492,6 +513,12 @@ function musicStep() {
     var p = PLACES[activeLoc], t = ctx.currentTime + 0.06;
     var bar = Math.floor(step / 4), chord = CHORD[p.prog[bar % p.prog.length]];
     var tank = scene.screen === 'tank';
+    if (scene.monster) {   /* nhạc trầm thưa trong trận, trả lại khi app tắt cờ */
+      if (step % 2 === 0) tone(midi(p.root - 12 + (step % 8 === 4 ? 3 : 0)), t,
+        stepMs() * 2 / 1000 + 0.5, 0.075, 'sine', musicGain, null, 0.25);
+      if (step % 8 === 6) tone(midi(p.root + 6), t, 1.4, 0.028, 'triangle', musicGain, null, 0.3);
+      step++; return;
+    }
     var density = p.density * (scene.night ? 0.72 : 1) * (raining() ? 0.82 : 1) *
                   (tank ? 0.62 : scene.screen === 'fish' ? 1 : 0.85) *
                   (scene.event === 'trangtron' ? 1.15 : 1);
@@ -578,7 +605,7 @@ function sceneKey() {
      cần hẹn lại ramp. Nhờ vậy app gọi setScene định kỳ cũng không phá
      chuyển cảnh hay nhịp hạ nhạc của tiếng thưởng lớn. */
   return [scene.loc, scene.screen, scene.night ? 1 : 0, scene.dusk ? 1 : 0,
-          scene.weather, scene.event || ''].join('|');
+          scene.weather, scene.event || '', scene.monster ? 1 : 0].join('|');
 }
 function setScene(a, b) {
   try {
@@ -589,6 +616,7 @@ function setScene(a, b) {
     } else if (a && typeof a === 'object') {
       var j = locIndex(a.loc); if (j !== null) scene.loc = j;
       if (typeof a.screen === 'string' && a.screen) scene.screen = a.screen;
+      if (a.monster !== undefined) scene.monster = !!a.monster;
       applyEnv(a.env || a);                             // {env:{...}} hoặc env trần
       applyEnv(b);
     }
@@ -599,7 +627,7 @@ function setScene(a, b) {
 function getScene() {
   return { loc: scene.loc, locId: LOC_IDS[scene.loc], screen: scene.screen,
            hour: scene.hour, night: scene.night, dusk: scene.dusk,
-           weather: scene.weather, event: scene.event };
+           weather: scene.weather, event: scene.event, monster: scene.monster };
 }
 
 window.CCAudio = {

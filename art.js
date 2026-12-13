@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=12' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=13' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -235,6 +235,7 @@ function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
 function resolve(name) {
   if (/\.png$/.test(name)) return name;
   if (name.indexOf('v8/') === 0) return 'assets-v8/' + name.slice(3) + '.png';   /* icon tính năng mới */
+  if (name.indexOf('v13/') === 0) return 'assets-v13/' + name.slice(4) + '.png'; /* thủy quái/NPC/ngoại hình */
   if (name.indexOf('icons/') === 0) return 'ui/' + name + '.png';
   if (name.indexOf('items/') === 0) {
     var it = name.slice(6);
@@ -434,6 +435,8 @@ function fishGeometry(sp, x, y, size, dir, opts, frame) {
 }
 function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
   opts = opts || {};
+  if (!sp) return null;
+  if (sp.monsterArt || MONSTER_META[sp.id]) return drawMonster(c, sp.monsterArt || sp.id, x, y, size, dir, t, opts);
   var file = 'fish/' + sp.id + (variant === 'vang' ? '-golden' : variant === 'cauvong' ? '-rainbow' : '') + '.png';
   var img = imgOf(file);
   if (!img && variant) img = imgOf('fish/' + sp.id + '.png');   /* variant đang tải lười: tạm bản thường, không prototype */
@@ -457,6 +460,105 @@ function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
     }
   }
   return geo;
+}
+
+/* ---------------- V13: thủy quái, ngoại hình, NPC ----------------
+   Số đo chép từ assets-v13/manifest-v13.json: strip 3 khung đầu TRÁI,
+   miệng cố định theo khung; mask áo/mũ cùng tên 23 frame v11. */
+var MONSTER_META = {
+ 'cu-tre':[282,160,[[0.0547,0.4915],[0.0547,0.4915],[0.0547,0.4915]]],
+ 'cu-tre-con':[174,103,[[0.0559,0.4752],[0.0559,0.4752],[0.0559,0.4752]]],
+ 'thuong-luong':[309,116,[[0.0274,0.5793],[0.0274,0.5793],[0.0274,0.5793]]],
+ 'thuong-luong-con':[186,90,[[0.0335,0.54],[0.0335,0.54],[0.0335,0.54]]],
+ 'sen-ma':[262,164,[[0.031,0.5854],[0.031,0.5854],[0.031,0.5854]]],
+ 'sen-ma-con':[170,108,[[0.0369,0.6167],[0.0369,0.6167],[0.0369,0.6167]]],
+ 'thuy-quai-song':[305,127,[[0.0245,0.5811],[0.0245,0.5811],[0.0245,0.5811]]],
+ 'thuy-quai-song-con':[190,71,[[0.0303,0.5523],[0.0303,0.5523],[0.0303,0.5523]]],
+ 'ong-kinh':[298,157,[[0.0277,0.4153],[0.0277,0.4153],[0.0277,0.4153]]],
+ 'ong-kinh-con':[173,101,[[0.0608,0.6479],[0.0608,0.6479],[0.0608,0.6479]]],
+ 'nguyet-long':[278,171,[[0.0519,0.7321],[0.0519,0.7321],[0.0519,0.7321]]],
+ 'nguyet-long-con':[182,101,[[0.0407,0.615],[0.0407,0.615],[0.0407,0.615]]] };
+function drawMonster(c, id, x, y, size, dir, t, opts) {
+  opts = opts || {}; var m = MONSTER_META[id]; if (!m) return null;
+  var img = imgOf('assets-v13/monsters/' + id + '.png'); if (!img) return null;
+  var frame = opts.still ? 1 : fishFrameIndex(t, opts.phase, opts.frameMs || 190);
+  var L = size, H = size * m[1] / m[0], maxH = opts.maxH || size * 0.9;
+  if (H > maxH) { H = maxH; L = H * m[0] / m[1]; }
+  L = Math.max(4, snap(L)); H = Math.max(4, snap(H));
+  var mo = m[2][frame], mx = (dir || 1) > 0 ? 1 - mo[0] : mo[0];
+  var lx = (mx - 0.5) * L, ly = (mo[1] - 0.5) * H, rot = quantRot(opts.rot);
+  var geo = { L:L, H:H, cell:m, frame:frame,
+    mouthX: x + lx * Math.cos(rot) - ly * Math.sin(rot),
+    mouthY: y + lx * Math.sin(rot) + ly * Math.cos(rot) };
+  var src = opts.silhouette ? silhouetteStrip(img, 'monster-' + id) : img;
+  if (!opts.silhouette && !opts.noShadow)
+    pxEllipse(c, snap(x), snap(y) + H * 0.52, L * 0.36, Math.max(4, H * 0.07), 'rgba(4,35,55,.22)');
+  drawSprite(c, src, frame * m[0], 0, m[0], m[1], snap(x), snap(y), L, H,
+             { flip:(dir || 1) > 0, rot:opts.rot, alpha:opts.alpha });
+  return geo;
+}
+var COSMETICS_NOW = { shirt:'ao-teal', hat:'mu-rom', cat:'meo-trong', bobber:'phao-go' };
+function setCosmetics(eq) {
+  if (!eq) return Object.assign({}, COSMETICS_NOW);
+  ['shirt','hat','cat','bobber'].forEach(function (k) { if (eq[k]) COSMETICS_NOW[k] = eq[k]; });
+  return Object.assign({}, COSMETICS_NOW);
+}
+var SHIRT_PAL = { 'ao-do':{h:4,s:0.62,l_scale:1,l_add:0},
+  'ao-vang':{h:44,s:0.8,l_scale:1.12,l_add:0.05},
+  'ao-tim':{h:268,s:0.48,l_scale:1,l_add:0.02},
+  'ao-hong':{h:335,s:0.62,l_scale:1.06,l_add:0.04} };
+var HAT_PAL = {
+  'mu-do':{hat:{h:6,s:0.62,l_scale:0.86,l_add:0},band:{h:44,s:0.75,l_scale:1.25,l_add:0.08}},
+  'mu-xanh':{hat:{h:205,s:0.55,l_scale:0.88,l_add:0},band:null},
+  'mu-tim':{hat:{h:272,s:0.46,l_scale:0.88,l_add:0},band:{h:44,s:0.75,l_scale:1.25,l_add:0.08}} };
+var RECOLOR_CACHE = {};
+/* Thuật toán nguyên của assets-v13/cosmetics/cosmetics-swap.js, cache
+   theo frame|áo|mũ; mask chưa về thì vẽ gốc một nhịp, khung sau tự đúng. */
+function recolorChar(img, maskImg, shirt, hat) {
+  var cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  var g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+  var mc = document.createElement('canvas'); mc.width = cv.width; mc.height = cv.height;
+  mc.getContext('2d').drawImage(maskImg, 0, 0);
+  var d = g.getImageData(0, 0, cv.width, cv.height);
+  var m = mc.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+  function apply(i, p) {
+    if (!p) return;
+    var r = d.data[i]/255, gg = d.data[i+1]/255, b = d.data[i+2]/255;
+    var mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx+mn)/2;
+    l = Math.min(0.94, Math.max(0.03, l*p.l_scale + p.l_add));
+    var h = p.h/360, s = p.s, q = l < 0.5 ? l*(1+s) : l+s-l*s, pp = 2*l-q;
+    function f(tt) { tt = (tt%1+1)%1;
+      return tt < 1/6 ? pp+(q-pp)*6*tt : tt < 1/2 ? q : tt < 2/3 ? pp+(q-pp)*(2/3-tt)*6 : pp; }
+    d.data[i] = Math.round(f(h+1/3)*255); d.data[i+1] = Math.round(f(h)*255);
+    d.data[i+2] = Math.round(f(h-1/3)*255);
+  }
+  for (var i = 0; i < d.data.length; i += 4) {
+    if (!d.data[i+3]) continue;
+    if (m[i] > 127) apply(i, shirt);
+    else if (m[i+1] > 127) apply(i, hat && hat.hat);
+    else if (m[i+2] > 127) apply(i, hat && hat.band);
+  }
+  g.putImageData(d, 0, 0); return cv;
+}
+function charSprite(img, file) {
+  var shirt = SHIRT_PAL[COSMETICS_NOW.shirt], hat = HAT_PAL[COSMETICS_NOW.hat];
+  if (!shirt && !hat) return img;
+  var key = file + '|' + COSMETICS_NOW.shirt + '|' + COSMETICS_NOW.hat;
+  if (RECOLOR_CACHE[key]) return RECOLOR_CACHE[key];
+  var mask = imgOf('assets-v13/cosmetics/masks/' + file);
+  if (!mask) return img;
+  try { return RECOLOR_CACHE[key] = recolorChar(img, mask, shirt, hat); }
+  catch (e) { return img; }
+}
+var CAT_OVERLAY = { 'cat-idle-1.png':'idle', 'cat-watch-3.png':'watch',
+                    'cat-startled-1.png':'startled', 'cat-happy-1.png':'happy' };
+function drawNPC(c, id, x, floor, k) {
+  var img = imgOf('assets-v13/npcs/' + id + '.png'); if (!img) return null;
+  var h = snap(288 * (k || 1)), w = snap(h * img.naturalWidth / img.naturalHeight);
+  var left = snap(x - w * 0.5), top = snap(floor - h * 0.975);
+  pxEllipse(c, x, floor + 4, 52 * (k || 1), 8 * (k || 1), 'rgba(25,38,45,.24)');
+  drawSpriteAt(c, img, left, top, w, h);
+  return { x:left, y:top, w:w, h:h, cx:x, floor:floor };
 }
 
 /* ---------------- Nhân vật + mèo: frame thật theo manifest ---------------- */
@@ -578,7 +680,12 @@ function drawActor(c, who, name, x, y, h, t, elapsed, offsetX, offsetY, before) 
     out.rod_dir = got.frame.rod_dir; out.rod_behind = !!got.frame.rod_behind;
   }
   if (before) before(out);   /* cast-back: cần vẽ TRƯỚC người, không xuyên mặt/mũ */
-  drawSpriteAt(c, got.img, left, top, w, h);
+  drawSpriteAt(c, who === 'char' ? charSprite(got.img, got.frame.file) : got.img, left, top, w, h);
+  if (who === 'cat' && COSMETICS_NOW.cat !== 'meo-trong' && CAT_OVERLAY[got.frame.file]) {
+    /* Chỉ đúng frame manifest đã căn; frame mượn không dán khăn lệch cổ. */
+    var ov = imgOf('assets-v13/cat/' + COSMETICS_NOW.cat + '-' + CAT_OVERLAY[got.frame.file] + '.png');
+    if (ov) drawSpriteAt(c, ov, left, top, w, h);
+  }
   return out;
 }
 function drawStool(c, x, y, s) {
@@ -596,7 +703,7 @@ function drawCharacter(c, x, y, s, t, pose, o) {
   if (!o.noStool) drawStool(c, x, y, s);
   var r = drawActor(c, 'char', name, x, y, 308 * s, t, o.elapsed, o.offsetX, o.offsetY, o.before);
   if (r && !o.noRod && r.rod_dir) {   /* Hồ sơ/giới thiệu/welcome: cần thật trong tay */
-    r._k = s; var g0 = rodGeometry(r, s, name, 0.12, 0);
+    r._k = s; var g0 = rodGeometry(r, s, name, 0.12, 0); r.tip = g0.tip;
     drawRod(c, r, g0.ctrl, g0.tip, o.rodColor);
   }
   if (!r) return { x: x + 40 * s, y: y - 120 * s, reel: { x: x + 56 * s, y: y - 112 * s }, missing: true };
@@ -738,9 +845,12 @@ function drawFightFish(c, v) {
              f.y + 16 - bp * Math.max(18, f.y - waterY + 8), 3 + hash(i) * 5);
     }
   }
-  var geo = drawFish(c, f.sp, f.variant, f.x, f.y, f.size, f.dir, t,
-    { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 95 : 120,
-      glow: f.outro === 'caught' });
+  var geo = f.monsterId
+    ? drawMonster(c, f.monsterId, f.x, f.y, f.size, f.dir, t,
+        { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 150 : 210, maxH: f.size * 0.72 })
+    : drawFish(c, f.sp, f.variant, f.x, f.y, f.size, f.dir, t,
+        { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 95 : 120,
+          glow: f.outro === 'caught' });
   if (energy > 0.5 || f.outro === 'caught') {       /* giọt splash ô vuông */
     var baseY = f.outro === 'caught' ? Math.min(waterY + 6, f.y + 60) : waterY + 6;
     for (i = 0; i < 20; i++) {
@@ -796,7 +906,7 @@ function drawBobberSprite(c, v, waterY) {
   }
   var tilt = v.fightFish ? Math.sin(t * 9) * 0.12 + (v.fightFish.struggling ? 0.2 : 0.05)
                          : Math.sin(t * 3) * 0.08;
-  drawImg(c, 'items/bobber', b2.x, b2.y - 4, 46, 54, { rot: tilt });
+  drawImg(c, 'v13/floats/' + (v.bobberId || COSMETICS_NOW.bobber || 'phao-go'), b2.x, b2.y - 4, 46, 54, { rot: tilt });
 }
 
 /* ---------------- Cảnh câu ---------------- */
@@ -900,6 +1010,10 @@ function drawDockAndActors(c, v, waterY) {
     }
   }
   if (has('daigo')) drawAnchored(c, 'v8/props/corner-radio', X + 386, floor + 10, 104 * k, 0.5, 1.0);
+  /* V13 NPC: nép đầu cầu bên trái, nhỏ hơn cần thủ một nấc vì đứng sau;
+     vẽ trước người/mèo nên Mochi thấy trọn, cần/dây phía phải không bị che.
+     Giữ nguyên chỗ cả lúc fight — không biến mất hay nhảy vị trí. */
+  v._npcPos = v.npc ? drawNPC(c, v.npc.id, X + (v.npc.x || 88), floor - 4, k * 0.66) : null;
   var pose = v.pose || 'idle', grip, tip, ctrl, rodDrawn = false;
   var move = !standAnim && v.charMove ? v.charMove : null;
   var charPose = standAnim ? standAnim.pose
@@ -1077,6 +1191,38 @@ function drawScene(c, v) {
     }
   }
   surfacePolish(c, v, waterY);
+  if (v.hotspot) {   /* ổ cá: vòng sóng + bọt thật tại tọa độ logic */
+    var hs = v.hotspot;
+    for (i = 0; i < 3; i++) {
+      var hp = (t * 0.55 + i / 3) % 1;
+      ripple(c, hs.x, hs.y, 22 + hp * 66, (1 - hp) * 1, hs.hit ? '#ffe08a' : '#d9fff4');
+      ripple(c, hs.x, hs.y, 16 + hp * 66, (1 - hp) * 0.8, '#ffe08a');
+    }
+    for (i = 0; i < 10; i++) {
+      var hb = (t * (0.35 + hash(i) * 0.25) + hash(i * 7)) % 1;
+      bubble(c, hs.x + (hash(i * 13) - 0.5) * 92 + Math.sin(t * 3 + i) * 4,
+             hs.y + 54 - hb * 58, 3 + hash(i) * 5);
+    }
+  }
+  if (v.castShadow) {   /* bóng đúng kết quả đã chốt lúc phao rơi */
+    var sh3 = v.castShadow;
+    c.save(); c.globalAlpha = alphaStep(sh3.alpha === undefined ? 0.62 : sh3.alpha);
+    if (sh3.kind === 'monster') {
+      drawMonster(c, sh3.monsterId, sh3.x, sh3.y, sh3.size, sh3.dir, t,
+        { silhouette:true, noShadow:true, frameMs:220, maxH:sh3.size * 0.72 });
+      for (i = 0; i < 3; i++) {
+        var mp = (t * 0.7 + i / 3) % 1;
+        ripple(c, sh3.x, waterY + 10, 50 + mp * 150, (1 - mp) * 0.8);
+      }
+    } else if (sh3.kind === 'fish' && sh3.sp)
+      drawFish(c, sh3.sp, sh3.variant || '', sh3.x, sh3.y, sh3.size, sh3.dir, t,
+        { silhouette:'#0b2c3d', noShadow:true, maxH:sh3.size * 0.72, frameMs:180 });
+    else if (sh3.item)
+      drawImg(c, sh3.item, sh3.x, sh3.y, sh3.size, sh3.size, { alpha:0.62 });
+    c.restore();
+    if (sh3.kind === 'treasure' && Math.floor(t * 2) % 2 === 0)
+      sparkle(c, sh3.x + 22, sh3.y - 24, 8, '#ffe08a');
+  }
   if (!v.hideActors) drawDockAndActors(c, v, waterY);
   if (env.weather === 'mua') {
     for (i = 0; i < 100; i++) {                       /* mưa: vạch pixel xiên cứng */
@@ -1166,6 +1312,23 @@ function tankGaps(lay, X, W) {
       w: edges[i + 1] - edges[i], inner: i > 0 && i < edges.length - 2 });
   return out.sort(function (a, b) { return b.w - a.w; });
 }
+var TANK_SINGLE = {
+  rong:{art:'tank-rong',h:190,x:0.10,y:0.72}, da:{art:'tank-da',h:70,x:0.25,y:0.88},
+  sanh:{art:'tank-sanh',h:128,x:0.74,y:0.80}, ruong:{art:'tank-ruong',h:100,x:0.82,y:0.84},
+  sui:{art:'tank-sui',h:124,x:0.15,y:0.81}, lau:{art:'tank-lau',h:172,x:0.52,y:0.75},
+  sen:{art:'tank-sen',h:92,x:0.76,y:0.15}, den:{art:'tank-den',h:128,x:0.92,y:0.80},
+  guong:{art:'v8/props/tank-waterwheel',h:180,x:0.17,y:0.74},
+  conglang:{art:'v8/props/tank-village-gate',h:172,x:0.50,y:0.75},
+  nhasan:{art:'v8/props/tank-stilt-house',h:152,x:0.83,y:0.78},
+  neo:{art:'v8/props/tank-anchor',h:140,x:0.29,y:0.79},
+  thung:{art:'v8/props/tank-basket-boat',h:132,x:0.61,y:0.80},
+  haidang:{art:'v8/props/tank-lighthouse',h:200,x:0.87,y:0.71} };
+function tankItemDefault(id, i) {
+  if (TANK_SINGLE[id]) return TANK_SINGLE[id];
+  if (id.indexOf('cup-') === 0) return { art:'v13/cups/' + id.slice(4) + '-cup',
+    h:96, x:0.16 + (i || 0) * 0.14, y:0.83 };
+  return null;
+}
 function drawTank(c, v) {
   var X = snap(v.x), Y = snap(v.y), W = snap(v.w), H = snap(v.h), t = v.t, i;
   texture(c, 'wood-light', X - 10, Y + H - 4, W + 20, 34, 8, 'rgba(90,55,25,.28)');
@@ -1185,7 +1348,8 @@ function drawTank(c, v) {
     blitLayer(c, cachedLayer('tankbg|' + X + '|' + Y + '|' + W + '|' + H + '|' + v.bg.id,
       W, H, function (g) {
         g.translate(-X, -Y);
-        drawSpriteAt(g, tankImg, X, Y, W, H);   /* 338x226 -> 676x452 đúng x2 */
+        if (H / W > 0.85) drawCover(g, tankImg, X, Y, W, H, 0.62); /* ngắm toàn màn: cắt cover, không kéo dọc tranh */
+        else drawSpriteAt(g, tankImg, X, Y, W, H);   /* 338x226 -> 676x452 đúng x2 */
         var tint = v.bg.art ? null
           : { xanh:null, sen:'rgba(20,150,125,.14)', hoang:'rgba(245,130,70,.24)',
               dem:'rgba(12,25,80,.42)', hong:'rgba(240,110,190,.22)' }[v.bg.id];
@@ -1210,8 +1374,10 @@ function drawTank(c, v) {
     }
   } else { c.fillStyle = v.bg.bot; c.fillRect(X, Y, W, H); }
   var floor = Y + H - 14, decor = v.decor || [];
-  function has(id) { return decor.indexOf(id) >= 0; }
-  var large = tankLargeLayout(decor, X, W);
+  var layout = v.layout || {};
+  function isCustom(id) { return !!v.simpleDecor || !!layout[id]; }
+  function has(id) { return decor.indexOf(id) >= 0 && !isCustom(id); }
+  var large = tankLargeLayout(decor.filter(function (id) { return !isCustom(id); }), X, W);
   if (large.length) {
     /* Có decor lớn: món cũ GIỮ ĐỦ nhưng đổi lớp/cỡ cho khỏi đè tâm món
        lớn — rong nép hai mép phía sau, lâu đài lấp ló ở khoảng trống
@@ -1298,10 +1464,31 @@ function drawTank(c, v) {
       drawAnchored(c, 'tank-den', X + W * 0.93, floor, 138, 0.5, 1.0);
     }
   }
-  if (has('sen')) {
+  if (has('sen') && !isCustom('sen')) {
     drawAnchored(c, 'tank-sen', X + W * 0.76, Y + 40 + Math.sin(t * 1.8) * 4, 96, 0.5, 0.35);
     drawAnchored(c, 'tank-sen', X + W * 0.20, Y + 36 + Math.sin(t * 1.8 + 2) * 4, 72, 0.5, 0.35, { flip: true });
   }
+  /* V13: món đã kéo (hoặc mọi món trong chế độ sắp xếp) + cúp thủy quái.
+     Vị trí chuẩn hóa là TÂM món như logic; rect trả về để app bắt chạm. */
+  var decorRects = [], decorScale = clamp(H / 404, 1, 1.3);
+  var customIds = decor.filter(isCustom).concat(v.trophies || []);
+  customIds.forEach(function (id, ci) {
+    var d = tankItemDefault(id, (v.trophies || []).indexOf(id)); if (!d) return;
+    var pos = layout[id] || d, hh = snap(d.h * decorScale);
+    var cx3 = X + W * pos.x, cy3 = Y + H * pos.y;
+    var r3 = drawAnchored(c, d.art, cx3, cy3 + hh / 2, hh, 0.5, 1.0);
+    if (id === 'sui') for (i = 0; i < 16; i++) {
+      var bp3 = (t * (0.25 + hash(i) * 0.2) + hash(i * 7)) % 1;
+      bubble(c, cx3 + (hash(i * 3) - 0.5) * 38, cy3 + hh / 2 - 30 - bp3 * Math.max(60, cy3 - Y), 3 + hash(i) * 6);
+    }
+    decorRects.push({ id:id, x:r3 ? r3.x : cx3 - 50, y:r3 ? r3.y : cy3 - hh / 2,
+      w:r3 ? r3.w : 100, h:hh, cx:cx3, cy:cy3, nx:pos.x, ny:pos.y });
+    if (v.arrange) {
+      var rr3 = decorRects[decorRects.length - 1];
+      pxFrame(c, rr3.x - 4, rr3.y - 4, rr3.w + 8, rr3.h + 8, 12,
+        v.dragId === id ? '#ffe08a' : 'rgba(255,255,255,.85)', v.dragId === id ? 5 : 3);
+    }
+  });
   c.fillStyle = 'rgba(255,255,255,.55)';              /* mặt nước bể: vạch pixel */
   for (i = 0; i < W / 16; i++)
     c.fillRect(snap(X + i * 16), snap(Y + 10 + Math.sin(i * 0.8 + t * 3) * 4), 12, 4);
@@ -1314,6 +1501,7 @@ function drawTank(c, v) {
   var swim = tankFish.map(function (f, idx) {
     var size = Math.max(54, Math.max(70, Math.min(182,
       54 + f.sizeCm * 1.2 + (f.growth || 0) * 36)) * crowd);
+    if (f.monsterBaby) size = Math.max(size, 184 * crowd);
     var speed = 0.028 + hash(idx * 7 + 1) * 0.03;
     var prog2 = (t * speed + hash(idx * 13 + 2)) % 1;
     var dir = prog2 < 0.5 ? 1 : -1;
@@ -1326,6 +1514,19 @@ function drawTank(c, v) {
         Math.sin(t * (0.9 + hash(idx) * 0.8) + idx * 2.4) * 24,
         Y + 92, Y + H - 92) };
   });
+  if (v.lure && v.lure.strength > 0) {
+    /* Thức ăn/ngón tay: vài con gần nhất bơi lại, sức kéo do app tăng dần
+       theo tuổi viên thức ăn nên không con nào dịch chuyển tức thời. */
+    swim.slice().sort(function (a, b) {
+      return Math.hypot(a.x - v.lure.x, a.y - v.lure.y) - Math.hypot(b.x - v.lure.x, b.y - v.lure.y);
+    }).slice(0, v.lure.count || 5).forEach(function (a, li) {
+      var off = [[-70,18],[66,26],[-36,58],[42,66],[0,92],[-96,62]][li % 6];
+      var tx3 = clamp(v.lure.x + off[0], X + a.margin, X + W - a.margin);
+      var ty3 = clamp(v.lure.y + off[1], Y + 76, Y + H - 76);
+      a.x += (tx3 - a.x) * v.lure.strength; a.y += (ty3 - a.y) * v.lure.strength;
+      a.dir = tx3 >= a.x ? 1 : -1;
+    });
+  }
   for (var pass = 0; pass < 4; pass++) {
     for (i = 0; i < swim.length; i++) for (var j = i + 1; j < swim.length; j++) {
       var a = swim[i], b = swim[j];
@@ -1344,7 +1545,9 @@ function drawTank(c, v) {
     });
   }
   swim.forEach(function (a) {
-    drawFish(c, a.f.sp, a.f.variant, a.x, a.y, a.size, a.dir, t,
+    if (a.f.monsterBaby) drawMonster(c, a.f.monsterId + '-con', a.x, a.y, a.size, a.dir, t,
+             { phase: a.idx * 1.9, frameMs: 210, maxH: a.size * 0.66 });
+    else drawFish(c, a.f.sp, a.f.variant, a.x, a.y, a.size, a.dir, t,
              { phase: a.idx * 1.9, frameMs: 185 });
     positions.push({ x: a.x, y: a.y, size: a.size });
   });
@@ -1353,6 +1556,11 @@ function drawTank(c, v) {
     if (fp <= 1) px(c, X + W * (0.2 + hash(i * 11) * 0.6) + Math.sin(t * 3 + i) * 8,
                     Y + 20 + fp * (H - 90), 6, i % 3 ? '#c98a4a' : '#e8b06a');
   }
+  (v.pellets || []).forEach(function (pl) {
+    for (i = 0; i < 9; i++)
+      px(c, pl.x + (hash(i * 11 + pl.seed) - 0.5) * 54 + Math.sin(t * 3 + i) * 4,
+         pl.y + hash(i * 7 + pl.seed) * 30, 6, i % 3 ? '#c98a4a' : '#e8b06a');
+  });
   if (v.clean !== undefined && v.clean < 62) {
     var dirt = Math.round((62 - v.clean) / 62 * 4) / 4;   /* bẩn theo bậc, kèm đốm rêu dither */
     c.fillStyle = 'rgba(90,110,70,' + (dirt * 0.42) + ')'; c.fillRect(X, Y, W, H);
@@ -1365,7 +1573,7 @@ function drawTank(c, v) {
   /* v10: nhãn tên vẽ SAU CÙNG (trên cá, trang trí, thức ăn, rêu và vệt
      kính) nên không con cá nào che mất chữ nữa; nhãn kẹp trong bể và
      tự né nhau theo chiều dọc — hai nhãn không bao giờ chồng nhau. */
-  if (window.CCPixelFont && window.CCPixelFont.draw && window.CCPixelFont.measure) {
+  if (!v.arrange && window.CCPixelFont && window.CCPixelFont.draw && window.CCPixelFont.measure) { /* v13 QA: sắp xếp ẩn tên cá, chỉ khung kéo */
     var placed = [];
     swim.forEach(function (a) {
       if (!a.f.name) return;
@@ -1396,6 +1604,7 @@ function drawTank(c, v) {
   texture(c, 'wood-dark-teal', X + 42, Y - 20, W - 84, 22, 8, 'rgba(4,22,32,.35)');
   pxFrame(c, X + 42, Y - 20, W - 84, 22, 8, 'rgba(240,215,170,.75)', 2);
   c.fillStyle = '#ffedb4'; c.fillRect(snap(X + 74), snap(Y - 4), snap(W - 148), 6);
+  positions.decorRects = decorRects;
   return positions;
 }
 
@@ -1455,7 +1664,7 @@ function drawPxBar(c, x, y, w, h, u, col, back) {
 function requested() { return Object.keys(IMGS); }
 window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, bands: bands, shade: shade,
   hash: hash, snap: snap, px: px, sparkle: sparkle, bubble: bubble, ripple: ripple, pxEllipse: pxEllipse,
-  drawFish: drawFish, drawCat: drawCat, drawCharacter: drawCharacter, drawScene: drawScene,
+  drawFish: drawFish, drawMonster: drawMonster, drawNPC: drawNPC, setCosmetics: setCosmetics, monsterMeta: MONSTER_META, tankItemDefault: tankItemDefault, drawCat: drawCat, drawCharacter: drawCharacter, drawScene: drawScene,
   drawTank: drawTank, tankLargeLayout: tankLargeLayout, asset: asset, drawCover: drawCover,
   pxFrame: pxFrame, ditherEllipse: ditherEllipse, pxRect: pxRect, dither: dither, alphaStep: alphaStep, quantRot: quantRot,
   drawSprite: drawSprite, drawSpriteAt: drawSpriteAt, drawSceneThumb: drawSceneThumb,
