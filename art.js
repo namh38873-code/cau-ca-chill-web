@@ -12,7 +12,7 @@
    Helper dùng lại cho tính năng mới: xem CCArt ở cuối file
    (pxFrame/dither/bands/sparkle/drawSceneThumb/icon 'v8/...'). */
 (function () {
-var ACTORS = {"char":{"idle":{"fps":4,"loop":true,"frames":[{"file":"char-idle-1.png","anchor":[0.4524,0.974],"grip":[0.5238,0.6753],"reel":[0.6131,0.6818]},{"file":"char-idle-2.png","anchor":[0.4524,0.974],"grip":[0.5357,0.6623],"reel":[0.625,0.6688]},{"file":"char-idle-3.png","anchor":[0.4524,0.974],"grip":[0.5238,0.6753],"reel":[0.6131,0.6818]},{"file":"char-idle-4.png","anchor":[0.4524,0.974],"grip":[0.5476,0.6623],"reel":[0.6369,0.6688]}]},"cast":{"fps":8,"loop":false,"frames":[{"file":"char-cast-1.png","anchor":[0.4524,0.974],"grip":[0.5893,0.4026],"reel":[0.3036,0.526]},{"file":"char-cast-2.png","anchor":[0.4524,0.974],"grip":[0.6369,0.3247],"reel":[0.7024,0.3052]},{"file":"char-cast-3.png","anchor":[0.4524,0.974],"grip":[0.6667,0.4675],"reel":[0.7321,0.5065]},{"file":"char-cast-4.png","anchor":[0.4524,0.974],"grip":[0.2857,0.539],"reel":[0.3333,0.6039]}]},"hook":{"fps":8,"loop":false,"frames":[{"file":"char-hook-1.png","anchor":[0.4524,0.974],"grip":[0.6131,0.4286],"reel":[0.3274,0.5714]},{"file":"char-hook-2.png","anchor":[0.4524,0.974],"grip":[0.3095,0.4935],"reel":[0.1905,0.526]},{"file":"char-hook-3.png","anchor":[0.4524,0.974],"grip":[0.6488,0.4156],"reel":[0.7143,0.461]}]},"pullLight":{"fps":6,"loop":true,"frames":[{"file":"char-pull-light-1.png","anchor":[0.4524,0.974],"grip":[0.5238,0.6039],"reel":[0.5952,0.6429]},{"file":"char-pull-light-2.png","anchor":[0.4524,0.974],"grip":[0.5357,0.6299],"reel":[0.6012,0.6623]},{"file":"char-pull-light-3.png","anchor":[0.4524,0.974],"grip":[0.6726,0.5],"reel":[0.7262,0.4935]}]},"pullHard":{"fps":7,"loop":true,"frames":[{"file":"char-pull-hard-1.png","anchor":[0.4524,0.974],"grip":[0.5833,0.4416],"reel":[0.619,0.5065]},{"file":"char-pull-hard-2.png","anchor":[0.4524,0.974],"grip":[0.5833,0.4351],"reel":[0.619,0.5]},{"file":"char-pull-hard-3.png","anchor":[0.4524,0.974],"grip":[0.5833,0.4416],"reel":[0.619,0.5065]},{"file":"char-pull-hard-4.png","anchor":[0.4524,0.974],"grip":[0.5833,0.4351],"reel":[0.619,0.5]}]},"yanked":{"fps":8,"loop":true,"frames":[{"file":"char-yanked-1.png","anchor":[0.4524,0.974],"grip":[0.6369,0.5779],"reel":[0.7083,0.6104]},{"file":"char-yanked-2.png","anchor":[0.4524,0.974],"grip":[0.631,0.5779],"reel":[0.7024,0.6104]},{"file":"char-yanked-3.png","anchor":[0.4524,0.974],"grip":[0.631,0.5909],"reel":[0.7024,0.6169]},{"file":"char-yanked-4.png","anchor":[0.4524,0.974],"grip":[0.5893,0.6429],"reel":[0.6607,0.6753]}]},"balance":{"fps":10,"loop":true,"frames":[{"file":"char-balance-1.png","anchor":[0.4524,0.974],"grip":[0.5536,0.6169],"reel":[0.6607,0.6039]},{"file":"char-balance-2.png","anchor":[0.4524,0.974],"grip":[0.5595,0.6169],"reel":[0.6607,0.6039]},{"file":"char-balance-3.png","anchor":[0.4524,0.974],"grip":[0.5476,0.6234],"reel":[0.6548,0.6104]},{"file":"char-balance-4.png","anchor":[0.4524,0.974],"grip":[0.5655,0.6234],"reel":[0.6667,0.6039]}]},"danger":{"fps":9,"loop":true,"frames":[{"file":"char-danger-1.png","anchor":[0.4524,0.974],"grip":[0.6071,0.5455],"reel":[0.6786,0.5844]},{"file":"char-danger-2.png","anchor":[0.4524,0.974],"grip":[0.6071,0.5519],"reel":[0.6786,0.5909]},{"file":"char-danger-3.png","anchor":[0.4524,0.974],"grip":[0.6071,0.5519],"reel":[0.6786,0.5909]},{"file":"char-danger-4.png","anchor":[0.4524,0.974],"grip":[0.6071,0.539],"reel":[0.6786,0.5779]}]},"win":{"fps":8,"loop":false,"frames":[{"file":"char-win-1.png","anchor":[0.4524,0.974],"grip":[0.2083,0.3247],"reel":[0.1548,0.3052]},{"file":"char-win-2.png","anchor":[0.4524,0.974],"grip":[0.2024,0.2662],"reel":[0.1429,0.2468]},{"file":"char-win-3.png","anchor":[0.4524,0.974],"grip":[0.2024,0.2403],"reel":[0.1429,0.2208]},{"file":"char-win-4.png","anchor":[0.4524,0.974],"grip":[0.2024,0.2792],"reel":[0.1429,0.2597]}]},"snapped":{"fps":5,"loop":false,"frames":[{"file":"char-snapped-1.png","anchor":[0.4524,0.974],"grip":[0.4643,0.7727],"reel":[0.5298,0.7662]},{"file":"char-snapped-2.png","anchor":[0.4524,0.974],"grip":[0.5893,0.7143],"reel":[0.6369,0.7792]}]},"escaped":{"fps":4,"loop":false,"frames":[{"file":"char-escaped-1.png","anchor":[0.4524,0.974],"grip":[0.6667,0.5584],"reel":[0.7202,0.5455]},{"file":"char-escaped-2.png","anchor":[0.4524,0.974],"grip":[0.5893,0.7143],"reel":[0.6369,0.7792]}]},"happy":{"fps":6,"loop":false,"frames":[{"file":"char-happy-1.png","anchor":[0.4524,0.974],"grip":[0.6667,0.539],"reel":[0.7202,0.526]},{"file":"char-happy-2.png","anchor":[0.4524,0.974],"grip":[0.2976,0.7078],"reel":[0.3571,0.7597]},{"file":"char-happy-3.png","anchor":[0.4524,0.974],"grip":[0.7024,0.5455],"reel":[0.7619,0.526]}]}},"cat":{"idle":{"fps":5,"loop":true,"frames":[{"file":"cat-idle-1.png","anchor":[0.5,0.9474]},{"file":"cat-idle-2.png","anchor":[0.5,0.9474]},{"file":"cat-idle-3.png","anchor":[0.5,0.9474]},{"file":"cat-idle-4.png","anchor":[0.5,0.9474]}]},"watch":{"fps":8,"loop":true,"frames":[{"file":"cat-watch-1.png","anchor":[0.6042,0.9474]},{"file":"cat-watch-2.png","anchor":[0.5,0.9474]},{"file":"cat-watch-3.png","anchor":[0.5,0.9474]},{"file":"cat-watch-4.png","anchor":[0.5208,0.9474]}]},"startled":{"fps":8,"loop":false,"frames":[{"file":"cat-startled-1.png","anchor":[0.5,0.9474]},{"file":"cat-startled-2.png","anchor":[0.5,0.9474]},{"file":"cat-startled-3.png","anchor":[0.4792,0.9474]}]},"happy":{"fps":8,"loop":true,"frames":[{"file":"cat-happy-1.png","anchor":[0.5,0.9474]},{"file":"cat-happy-2.png","anchor":[0.5,0.9474]},{"file":"cat-happy-3.png","anchor":[0.5,0.9474]},{"file":"cat-happy-4.png","anchor":[0.5,0.9474]}]}}};
+var ACTORS = {"char":{"idle":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"wait":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"standUp":{"fps":5.56,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.16},{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.2}]},"sitDown":{"fps":4.84,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.14},{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.18},{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.3}]},"cast":{"fps":5.0,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.12},{"file":"char-cast-back.png","src":"assets-v11/actors/char-cast-back.png","anchor":[0.4773,0.974],"grip":[0.7518,0.3756],"reel":[0.7704,0.4602],"rod_dir":[-0.545,-0.838],"rod_behind":true,"duration_s":0.3},{"file":"char-cast-swing.png","src":"assets-v11/actors/char-cast-swing.png","anchor":[0.4773,0.974],"grip":[0.7443,0.4442],"reel":[0.7345,0.5334],"rod_dir":[0.287,-0.958],"rod_behind":false,"duration_s":0.1},{"file":"char-cast-release.png","src":"assets-v11/actors/char-cast-release.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6208],"reel":[0.7104,0.6866],"rod_dir":[0.935,-0.355],"rod_behind":false,"duration_s":0.28}]},"hook":{"fps":5.45,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.1},{"file":"char-hook.png","src":"assets-v11/actors/char-hook.png","anchor":[0.4773,0.974],"grip":[0.7393,0.481],"reel":[0.7207,0.5657],"rod_dir":[0.545,-0.838],"rod_behind":false,"duration_s":0.25},{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.2}]},"pullLight":{"fps":2.22,"loop":true,"frames":[{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45},{"file":"char-pull-light-2.png","src":"assets-v11/actors/char-pull-light-2.png","anchor":[0.4773,0.974],"grip":[0.7498,0.4784],"reel":[0.7277,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45}]},"pullHard":{"fps":3.33,"loop":true,"frames":[{"file":"char-pull-hard-1.png","src":"assets-v11/actors/char-pull-hard-1.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6027],"reel":[0.7219,0.6858],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3},{"file":"char-pull-hard-2.png","src":"assets-v11/actors/char-pull-hard-2.png","anchor":[0.4773,0.974],"grip":[0.7355,0.6066],"reel":[0.7151,0.6897],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3}]},"balance":{"fps":2.5,"loop":true,"frames":[{"file":"char-balance-1.png","src":"assets-v11/actors/char-balance-1.png","anchor":[0.4773,0.974],"grip":[0.7227,0.6584],"reel":[0.6948,0.7327],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4},{"file":"char-balance-2.png","src":"assets-v11/actors/char-balance-2.png","anchor":[0.4773,0.974],"grip":[0.7193,0.6545],"reel":[0.6914,0.7288],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4}]},"yanked":{"fps":4.0,"loop":true,"frames":[{"file":"char-yanked-1.png","src":"assets-v11/actors/char-yanked-1.png","anchor":[0.4773,0.974],"grip":[0.8261,0.6364],"reel":[0.7935,0.6995],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25},{"file":"char-yanked-2.png","src":"assets-v11/actors/char-yanked-2.png","anchor":[0.4773,0.974],"grip":[0.833,0.6403],"reel":[0.8003,0.7034],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25}]},"danger":{"fps":5.56,"loop":true,"frames":[{"file":"char-danger-1.png","src":"assets-v11/actors/char-danger-1.png","anchor":[0.4773,0.974],"grip":[0.6286,0.706],"reel":[0.6058,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18},{"file":"char-danger-2.png","src":"assets-v11/actors/char-danger-2.png","anchor":[0.4773,0.974],"grip":[0.632,0.706],"reel":[0.6092,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18}]},"win":{"fps":2.5,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-2.png","src":"assets-v11/actors/char-win-2.png","anchor":[0.4773,0.974],"grip":[0.7714,0.239],"reel":[0.7538,0.3243],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.5}]},"happy":{"fps":1.67,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.6}]},"snapped":{"fps":2.0,"loop":false,"frames":[{"file":"char-snapped.png","src":"assets-v11/actors/char-snapped.png","anchor":[0.4773,0.974],"grip":[0.7427,0.4242],"reel":[0.7301,0.5123],"rod_dir":[0.371,-0.928],"rod_behind":false,"duration_s":0.3},{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.7}]},"escaped":{"fps":1.25,"loop":false,"frames":[{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.8}]}},"cat":{"idle":{"fps":5,"loop":true,"frames":[{"file":"cat-idle-1.png","anchor":[0.5,0.9474]},{"file":"cat-idle-2.png","anchor":[0.5,0.9474]},{"file":"cat-idle-3.png","anchor":[0.5,0.9474]},{"file":"cat-idle-4.png","anchor":[0.5,0.9474]}]},"watch":{"fps":8,"loop":true,"frames":[{"file":"cat-watch-1.png","anchor":[0.6042,0.9474]},{"file":"cat-watch-2.png","anchor":[0.5,0.9474]},{"file":"cat-watch-3.png","anchor":[0.5,0.9474]},{"file":"cat-watch-4.png","anchor":[0.5208,0.9474]}]},"startled":{"fps":8,"loop":false,"frames":[{"file":"cat-startled-1.png","anchor":[0.5,0.9474]},{"file":"cat-startled-2.png","anchor":[0.5,0.9474]},{"file":"cat-startled-3.png","anchor":[0.4792,0.9474]}]},"happy":{"fps":8,"loop":true,"frames":[{"file":"cat-happy-1.png","anchor":[0.5,0.9474]},{"file":"cat-happy-2.png","anchor":[0.5,0.9474]},{"file":"cat-happy-3.png","anchor":[0.5,0.9474]},{"file":"cat-happy-4.png","anchor":[0.5,0.9474]}]}}};
 var FISH_META = {"ao0":[153,112,[[0.0327,0.5303],[0.0327,0.5079],[0.0327,0.4856]]],"ao1":[152,128,[[0.0329,0.5357],[0.0329,0.5162],[0.0329,0.4966]]],"ao2":[164,112,[[0.0732,0.536],[0.0732,0.5137],[0.0732,0.4914]]],"ao3":[158,112,[[0.0316,0.5361],[0.0316,0.5138],[0.0316,0.4915]]],"ao4":[160,102,[[0.0312,0.5365],[0.0312,0.512],[0.0312,0.4874]]],"ao5":[177,89,[[0.0282,0.5442],[0.0282,0.5161],[0.0282,0.488]]],"ao6":[185,84,[[0.1622,0.5435],[0.1622,0.5137],[0.1622,0.484]]],"ao7":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"ao8":[165,112,[[0.0727,0.5361],[0.0727,0.5138],[0.0727,0.4915]]],"ao9":[180,89,[[0.0278,0.5444],[0.0278,0.5163],[0.0278,0.4882]]],"ao10":[170,114,[[0.0765,0.5358],[0.0765,0.5139],[0.0765,0.492]]],"ao11":[212,128,[[0.1604,0.5401],[0.1604,0.5205],[0.1604,0.501]]],"suoi0":[152,96,[[0.0329,0.5368],[0.0329,0.5108],[0.0329,0.4847]]],"suoi1":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"suoi2":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"suoi3":[155,100,[[0.0323,0.5366],[0.0323,0.5116],[0.0323,0.4866]]],"suoi4":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"suoi5":[156,96,[[0.0321,0.5393],[0.0321,0.5133],[0.0321,0.4872]]],"suoi6":[190,74,[[0.0579,0.5801],[0.0579,0.5262],[0.0579,0.4723]]],"suoi7":[153,110,[[0.0327,0.5348],[0.0327,0.5121],[0.0327,0.4894]]],"suoi8":[158,98,[[0.0316,0.5389],[0.0316,0.5134],[0.0316,0.4879]]],"suoi9":[154,108,[[0.0325,0.5361],[0.0325,0.513],[0.0325,0.4899]]],"suoi10":[162,109,[[0.0309,0.5384],[0.0309,0.5155],[0.0309,0.4925]]],"suoi11":[186,108,[[0.0484,0.543],[0.0484,0.5199],[0.0484,0.4967]]],"hosen0":[146,142,[[0.0342,0.477],[0.0342,0.4593],[0.0342,0.4417]]],"hosen1":[154,104,[[0.0325,0.535],[0.0325,0.511],[0.0325,0.4869]]],"hosen2":[155,126,[[0.0323,0.5287],[0.0323,0.5089],[0.0323,0.4891]]],"hosen3":[171,91,[[0.0292,0.3753],[0.0292,0.3478],[0.0292,0.3204]]],"hosen4":[156,128,[[0.0321,0.5355],[0.0321,0.5159],[0.0321,0.4964]]],"hosen5":[156,103,[[0.0321,0.536],[0.0321,0.5118],[0.0321,0.4875]]],"hosen6":[171,116,[[0.0702,0.5418],[0.0702,0.5203],[0.0702,0.4987]]],"hosen7":[154,105,[[0.0325,0.5271],[0.0325,0.5033],[0.0325,0.4795]]],"hosen8":[160,105,[[0.0312,0.5388],[0.0312,0.515],[0.0312,0.4912]]],"hosen9":[171,109,[[0.0292,0.5384],[0.0292,0.5155],[0.0292,0.4925]]],"hosen10":[179,118,[[0.0782,0.5416],[0.0782,0.5204],[0.0782,0.4992]]],"hosen11":[185,114,[[0.027,0.5338],[0.027,0.5119],[0.027,0.49]]],"song0":[173,100,[[0.0867,0.5364],[0.0867,0.5114],[0.0867,0.4864]]],"song1":[175,102,[[0.1086,0.5363],[0.1086,0.5118],[0.1086,0.4873]]],"song2":[175,100,[[0.0857,0.5366],[0.0857,0.5116],[0.0857,0.4866]]],"song3":[175,96,[[0.1486,0.537],[0.1486,0.511],[0.1486,0.4849]]],"song4":[187,98,[[0.1604,0.5368],[0.1604,0.5113],[0.1604,0.4858]]],"song5":[184,72,[[0.0272,0.5507],[0.0272,0.5159],[0.0272,0.4812]]],"song6":[160,118,[[0.0312,0.5353],[0.0312,0.5142],[0.0312,0.493]]],"song7":[225,75,[[0.16,0.5755],[0.16,0.5223],[0.16,0.4691]]],"song8":[169,124,[[0.0296,0.5351],[0.0296,0.515],[0.0296,0.4948]]],"song9":[201,63,[[0.0249,0.5858],[0.0249,0.5225],[0.0249,0.4592]]],"song10":[198,112,[[0.0859,0.5361],[0.0859,0.5138],[0.0859,0.4915]]],"song11":[234,123,[[0.1453,0.5455],[0.1453,0.5252],[0.1453,0.5048]]],"bien0":[155,98,[[0.0323,0.5368],[0.0323,0.5113],[0.0323,0.4858]]],"bien1":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"bien2":[174,118,[[0.0287,0.532],[0.0287,0.5108],[0.0287,0.4896]]],"bien3":[159,108,[[0.0314,0.539],[0.0314,0.5158],[0.0314,0.4927]]],"bien4":[160,101,[[0.0312,0.5362],[0.0312,0.5114],[0.0312,0.4866]]],"bien5":[153,129,[[0.0327,0.5298],[0.0327,0.5104],[0.0327,0.491]]],"bien6":[185,134,[[0.027,0.5308],[0.027,0.5121],[0.027,0.4934]]],"bien7":[152,101,[[0.0329,0.5362],[0.0329,0.5114],[0.0329,0.4867]]],"bien8":[147,132,[[0.034,0.5132],[0.034,0.4943],[0.034,0.4754]]],"bien9":[186,107,[[0.2043,0.5622],[0.2043,0.5388],[0.2043,0.5154]]],"bien10":[225,120,[[0.2444,0.532],[0.2444,0.5112],[0.2444,0.4903]]],"bien11":[216,148,[[0.0231,0.5299],[0.0231,0.513],[0.0231,0.4962]]],"trang0":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"trang1":[153,108,[[0.0327,0.535],[0.0327,0.5118],[0.0327,0.4887]]],"trang2":[152,104,[[0.0329,0.5354],[0.0329,0.5113],[0.0329,0.4873]]],"trang3":[169,111,[[0.0296,0.5382],[0.0296,0.5156],[0.0296,0.4931]]],"trang4":[155,100,[[0.0323,0.5368],[0.0323,0.5118],[0.0323,0.4868]]],"trang5":[162,112,[[0.0309,0.5424],[0.0309,0.5201],[0.0309,0.4978]]],"trang6":[162,132,[[0.0309,0.5398],[0.0309,0.5209],[0.0309,0.502]]],"trang7":[152,94,[[0.0329,0.542],[0.0329,0.5154],[0.0329,0.4888]]],"trang8":[158,110,[[0.0316,0.5358],[0.0316,0.5131],[0.0316,0.4904]]],"trang9":[174,110,[[0.0287,0.5428],[0.0287,0.5201],[0.0287,0.4973]]],"trang10":[173,109,[[0.0289,0.5383],[0.0289,0.5154],[0.0289,0.4925]]],"trang11":[202,116,[[0.0594,0.5419],[0.0594,0.5203],[0.0594,0.4988]]]};   /* id: [cellW, cellH, mouthFrames[3][x,y]] — đầu sang trái */
 function snap(v) { return Math.round(v / 2) * 2; }
 function even(v, min) { return Math.max(min || 2, snap(v)); }
@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (r.path.indexOf('assets-v8/') === 0 ? '' : 'assets-v6/') + r.path + '?v=10' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=11' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -463,12 +463,14 @@ function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
 var FIGHT_STATS = { frames: 0, seatedFrames: 0, substitutions: 0, missingFrames: 0 };
 var FIGHT_DRAW_DEPTH = 0, LAST_FIGHT_DRAW = null, LAST_CHAR_DRAW = null, LAST_CAT_DRAW = null;
 function actorFiles() {
-  var out = [];
+  var out = [], seen = {};
+  function add(f) { if (!seen[f]) { seen[f] = 1; out.push(f); } }
   ['char', 'cat'].forEach(function (who) {
     Object.keys(ACTORS[who]).forEach(function (k) {
-      ACTORS[who][k].frames.forEach(function (f) { out.push('actors/' + f.file); });
+      ACTORS[who][k].frames.forEach(function (f) { add(f.src || 'actors/' + f.file); });
     });
   });
+  add('assets-v11/actors/stool.png');
   return out;
 }
 function fightAssetsState() {
@@ -486,7 +488,7 @@ function preloadFight() {
   var rounds = actorFiles().map(function (f) { return startLoad(rec(f)); });
   return Promise.all(rounds).then(function () { return fightAssetsState(); });
 }
-preloadFight();   /* 56 frame nhân vật+mèo (~0,7MB) tải ngay khi mở; nền/cá/UI lười theo màn */
+preloadFight();   /* v11: 23 frame người + ghế + mèo tải ngay khi mở; nền/cá/UI lười theo màn */
 function pickFrame(anim, elapsed, t) {   /* v7: chỉ còn quăng cần dùng chuỗi này */
   var n = anim.frames.length, i;
   if (anim.loop) i = Math.floor((elapsed === undefined || elapsed === null ? t : elapsed) * anim.fps);
@@ -501,16 +503,28 @@ function pickFrame(anim, elapsed, t) {   /* v7: chỉ còn quăng cần dùng ch
    cá thoát (escaped: tiếc 0,35s rồi đứng buồn). Selector thuần này là
    nguồn duy nhất quyết frame sẽ vẽ; test/đo gọi qua CCArt.actorFrame. */
 var ACTOR_FRAME = {
-  char: { idle:0, hook:0, pullLight:1, pullHard:0, yanked:0, balance:0,
+  char: { idle:0, hook:1, pullLight:0, pullHard:0, yanked:0, balance:0,
           danger:0, win:0, snapped:1, happy:0 },
   cat: { idle:0, watch:2, startled:0, happy:0 }
 };
 function actorFrame(who, name, t, elapsed) {
   if (!ACTORS[who][name]) name = 'idle';
   var anim = ACTORS[who][name], idx;
-  if (who === 'char' && name === 'cast') idx = pickFrame(anim, elapsed, t);
-  else if (who === 'char' && name === 'escaped') idx = (elapsed || 0) < 0.35 ? 0 : 1;
-  else idx = ACTOR_FRAME[who][name] || 0;
+  if (who === 'char' && anim.frames[0].duration_s) {
+    /* v11: duration_s từng frame trong manifest. Ngồi thở theo T tuyệt
+       đối (elapsed null): 3,78s/vòng = manifest 2,7s làm chậm 1,4 lần,
+       đầu/vai nhích trong tranh, chân/ghế cố định, không nhún sprite.
+       Chuỗi một lần/pose giằng co theo elapsed (stateT/castU đã quy đổi). */
+    var total = 0, i;
+    anim.frames.forEach(function (f) { total += f.duration_s; });
+    var e = (elapsed === undefined || elapsed === null) ? (t || 0) : elapsed;
+    e = anim.loop ? ((e % total) + total) % total : clamp(e, 0, total - 0.0001);
+    idx = anim.frames.length - 1;
+    for (i = 0; i < anim.frames.length; i++) {
+      if (e < anim.frames[i].duration_s) { idx = i; break; }
+      e -= anim.frames[i].duration_s;
+    }
+  } else idx = ACTOR_FRAME[who][name] || 0;
   idx = clamp(idx, 0, anim.frames.length - 1);
   return { name: name, index: idx, file: anim.frames[idx].file };
 }
@@ -526,19 +540,20 @@ var ADJACENT = {
   danger:['pullHard','yanked','pullLight','balance','hook'],
   win:['happy','hook','balance','pullLight'], snapped:['escaped','balance','danger'],
   escaped:['snapped','balance','pullLight'], happy:['win','balance'],
-  cast:['hook','balance'], idle:['balance']
+  cast:['hook','balance'], idle:['wait','balance'], wait:['idle','balance'],
+  standUp:['cast','balance'], sitDown:['idle','balance']
 };
 function readyFrame(who, name, idx) {
   var anim = ACTORS[who][name]; if (!anim) return null;
   var order = [idx], i;
   for (i = 0; i < anim.frames.length; i++) if (i !== idx) order.push(i);
   for (i = 0; i < order.length; i++) {
-    var f = anim.frames[order[i]], img = imgOf('actors/' + f.file);
+    var f = anim.frames[order[i]], img = imgOf(f.src || 'actors/' + f.file);
     if (img) return { frame: f, img: img, index: order[i], name: name };
   }
   return null;
 }
-function drawActor(c, who, name, x, y, h, t, elapsed, offsetX, offsetY) {
+function drawActor(c, who, name, x, y, h, t, elapsed, offsetX, offsetY, before) {
   var sel = actorFrame(who, name, t, elapsed);
   name = sel.name;
   var idx = sel.index;
@@ -554,22 +569,36 @@ function drawActor(c, who, name, x, y, h, t, elapsed, offsetX, offsetY) {
   var w = Math.max(4, snap(h * got.img.naturalWidth / got.img.naturalHeight));
   var fx = snap(x + (offsetX || 0)), fy = snap(y + (offsetY || 0));
   var left = snap(fx - w * got.frame.anchor[0]), top = snap(fy - h * got.frame.anchor[1]);
-  drawSpriteAt(c, got.img, left, top, w, h);   /* cỡ lẻ ở preview cũng về buffer native */
   var out = { rect: { x: left, y: top, w: w, h: h }, name: got.name, index: got.index,
               file: got.frame.file, substituted: substituted || got.name !== name, feet: { x: fx, y: fy } };
   if (got.frame.grip) {
     out.x = left + w * got.frame.grip[0]; out.y = top + h * got.frame.grip[1];
     out.reel = got.frame.reel ? { x: left + w * got.frame.reel[0], y: top + h * got.frame.reel[1] }
                               : { x: out.x - 14, y: out.y + 16 };
+    out.rod_dir = got.frame.rod_dir; out.rod_behind = !!got.frame.rod_behind;
   }
+  if (before) before(out);   /* cast-back: cần vẽ TRƯỚC người, không xuyên mặt/mũ */
+  drawSpriteAt(c, got.img, left, top, w, h);
   return out;
+}
+function drawStool(c, x, y, s) {
+  /* v11: một ghế câu riêng, luôn cùng chỗ mọi tư thế (tâm = anchor-36
+     logic, sàn = sàn người), vẽ trước người; đứng dậy ghế vẫn ở đó. */
+  var img = imgOf('assets-v11/actors/stool.png'); if (!img) return;
+  var h = 92 * s, w = h * img.naturalWidth / img.naturalHeight;
+  drawSpriteAt(c, img, snap(x - 36 * s - w / 2), snap(y - h), w, h);
 }
 function drawCharacter(c, x, y, s, t, pose, o) {
   o = o || {};
   var name = ACTORS.char[pose] ? pose : pose === 'reel' || pose === 'fight' ? 'balance' : 'idle';
   if (FIGHT_DRAW_DEPTH > 0 && name === 'idle') FIGHT_STATS.seatedFrames++;
   pxEllipse(c, x + 6 * s, y + 4 * s, 62 * s, 9 * s, 'rgba(25,38,45,.24)');
-  var r = drawActor(c, 'char', name, x, y, 308 * s, t, o.elapsed, o.offsetX, o.offsetY);
+  if (!o.noStool) drawStool(c, x, y, s);
+  var r = drawActor(c, 'char', name, x, y, 308 * s, t, o.elapsed, o.offsetX, o.offsetY, o.before);
+  if (r && !o.noRod && r.rod_dir) {   /* Hồ sơ/giới thiệu/welcome: cần thật trong tay */
+    r._k = s; var g0 = rodGeometry(r, s, name, 0.12, 0);
+    drawRod(c, r, g0.ctrl, g0.tip, o.rodColor);
+  }
   if (!r) return { x: x + 40 * s, y: y - 120 * s, reel: { x: x + 56 * s, y: y - 112 * s }, missing: true };
   LAST_CHAR_DRAW = { pose: r.name, file: r.file, frame: r.index };
   return r;
@@ -586,24 +615,26 @@ function drawCatState(c, x, y, s, t, state, happy, elapsed) {
             name === 'startled' ? (elapsed === undefined ? 0.2 : elapsed) : null);
   if (r) LAST_CAT_DRAW = { pose: r.name, file: r.file, frame: r.index };
 }
-function drawFightCharacter(c, x, y, s, t, anim) {
+function drawFightCharacter(c, x, y, s, t, anim, before) {
   anim = anim || {};
   FIGHT_DRAW_DEPTH++;
   try {
     FIGHT_STATS.frames++;
     var requested = ACTORS.char[anim.pose] && anim.pose !== 'idle' ? anim.pose : 'balance';
     pxEllipse(c, x + (anim.offsetX || 0) * 0.7 + 6 * s, y + 4 * s, 64 * s, 9 * s, 'rgba(25,38,45,.26)');
-    var r = drawActor(c, 'char', requested, x, y, 308 * s, t,
-                      anim.stateT === undefined ? null : anim.stateT, anim.offsetX, anim.offsetY);
+    drawStool(c, x, y, s);
+    var el = anim.stateT === undefined ? 0 : anim.stateT;
+    if (requested === 'hook' && anim.state !== 'bite') el += 0.10;  /* đã đứng từ bite, bỏ frame rise */
+    var r = drawActor(c, 'char', requested, x, y, 308 * s, t, el, anim.offsetX, anim.offsetY, before);
     if (!r) {
       FIGHT_STATS.missingFrames++;
       LAST_FIGHT_DRAW = { requestedPose: requested, drawnPose: null, file: null, standing: false, missing: true };
       return { x: x + 52 * s, y: y - 130 * s, reel: { x: x + 70 * s, y: y - 118 * s }, missing: true };
     }
-    if (r.name === 'idle') FIGHT_STATS.seatedFrames++;
+    if (r.name === 'idle' || r.name === 'wait' || r.name === 'sitDown') FIGHT_STATS.seatedFrames++;
     if (r.substituted) FIGHT_STATS.substitutions++;
     LAST_FIGHT_DRAW = { requestedPose: requested, drawnPose: r.name, file: r.file,
-                        frame: r.index, standing: r.name !== 'idle', missing: false };
+                        frame: r.index, standing: r.name !== 'idle' && r.name !== 'wait', missing: false };
     LAST_CHAR_DRAW = { pose: r.name, file: r.file, frame: r.index };
     return r;
   } finally { FIGHT_DRAW_DEPTH--; }
@@ -616,6 +647,20 @@ function quadPoint(p0, p1, p2, u) {
 }
 function drawRod(c, grip, ctrl, tip, color) {
   var i, u, p;
+  if (grip.rod_dir) {   /* v11: cán sau tay + máy câu nhỏ đúng reel, một cần duy nhất */
+    var d = grip.rod_dir, sc = grip._k || 1;
+    var bx = grip.x - d[0] * 34 * sc, by = grip.y - d[1] * 34 * sc;
+    line(c, bx, by + 2, grip.x, grip.y + 2, '#26313d', Math.max(4, 10 * sc));
+    line(c, bx, by, grip.x, grip.y, '#5a3d24', Math.max(4, 8 * sc));
+    px(c, bx - 4 * sc, by - 4 * sc, Math.max(4, 8 * sc), '#2e2a26');
+    if (grip.reel) {
+      line(c, grip.x - d[0] * 12 * sc, grip.y - d[1] * 12 * sc, grip.reel.x, grip.reel.y, '#26313d', 4);
+      pxEllipse(c, grip.reel.x, grip.reel.y, Math.max(6, 11 * sc), Math.max(6, 11 * sc), '#26313d');
+      pxEllipse(c, grip.reel.x, grip.reel.y, Math.max(4, 8 * sc), Math.max(4, 8 * sc), '#7d8b96');
+      pxEllipse(c, grip.reel.x, grip.reel.y, Math.max(2, 4 * sc), Math.max(2, 4 * sc), '#dcecff');
+      px(c, grip.reel.x + 6 * sc, grip.reel.y + 8 * sc, 4, '#26313d');
+    }
+  }
   for (i = 0; i <= 44; i++) {                     /* viền tối */
     u = i / 44; p = quadPoint(grip, ctrl, tip, u);
     var w0 = Math.max(4, snap(10 * (1 - u * 0.72)));
@@ -649,21 +694,35 @@ function drawLineSeg(c, p0, p1, sag, col, w, vib, t) {
   }
   return mid;
 }
-function fightRodGeometry(grip, v, k, anim) {
-  var a = anim || v.anim, b = clamp(v.bend || 0, 0, 1.08), t = v.t, tip, ctrl;
-  function P(dx, dy) { return { x: grip.x + dx * k, y: grip.y + dy * k }; }
-  if (a.state === 'snapped' || a.pose === 'snapped') { tip = P(66, -196); ctrl = P(36, -136); }
-  else if (a.state === 'escaped' || a.pose === 'escaped') { tip = P(186, -88); ctrl = P(104, -88); }
-  else if (a.pose === 'hook') { tip = P(112, -150); ctrl = P(56, -94); }
-  else if (a.pose === 'win') { tip = P(238, -84); ctrl = P(122, -150); }
-  else if (a.pose === 'danger') { tip = P(148 - b * 28, -8); ctrl = P(54, -126); }
-  else if (a.pose === 'yanked') { tip = P(150, -(62 - b * 30)); ctrl = P(80, -70); }
-  else if (a.pose === 'pullHard') { tip = P(166 - b * 64, -(132 - b * 86)); ctrl = P(88, -(120 - b * 12)); }
-  else if (a.pose === 'balance') { tip = P(198, -(126 - (a.slack || 0) * 24)); ctrl = P(106, -108); }
-  else { tip = P(192 - b * 54, -(152 - b * 70)); ctrl = P(102, -(128 - b * 14)); }
-  if (v.fightFish && a.state !== 'snapped' && a.pose !== 'win')
-    tip.x += clamp((v.fightFish.x - 560) * 0.10, -16, 16);
+/* V11: cần duy nhất bắt đầu đúng grip của frame, hướng đầu = rod_dir
+   manifest (ctrl nằm trên hướng đó nên cán khớp hai tay), bend thật chỉ
+   kéo đầu cần xuống/về phía cá. Không hình học cố định lệch tay nữa. */
+function rodGeometry(grip, k, pose, bend, slack) {
+  /* cast-back: hướng manifest chui hẳn sau mũ/thanh trên trong cảnh thật;
+     ngả cần ra sau nhiều hơn để thấy cần sau người, tay vẫn đúng grip */
+  if (grip.file === 'char-cast-back.png') grip.rod_dir = [-0.82, -0.57];
+  var d = grip.rod_dir || [0.85, -0.527], b = clamp(bend || 0, 0, 1.08);
+  var LEN = { idle:222, wait:222, standUp:212, sitDown:212, cast:212, hook:202,
+    pullLight:214, pullHard:218, balance:216, yanked:192, danger:212,
+    win:184, happy:184, snapped:196, escaped:202 };
+  /* frame giơ cao: cần ngắn lại để đầu cần không chui dưới thanh địa điểm */
+  var FLEN = { 'char-cast-back.png':272, 'char-cast-swing.png':162,
+    'char-win-1.png':128, 'char-win-2.png':128, 'char-snapped.png':152 };
+  var L = (FLEN[grip.file] || LEN[pose] || 212) * k;
+  var flex = ({ pullHard:1, danger:1, yanked:0.55, pullLight:0.7, hook:0.5,
+                balance:0.25, cast:0.35 })[pose];
+  if (flex === undefined) flex = 0.15;
+  var tip = { x: grip.x + d[0] * L + b * 26 * flex * k,
+              y: grip.y + d[1] * L + b * 78 * flex * k + (slack || 0) * 14 * k };
+  var ctrl = { x: grip.x + d[0] * 112 * k, y: grip.y + d[1] * 112 * k };
   return { tip: { x: snap(tip.x), y: snap(tip.y) }, ctrl: ctrl };
+}
+function fightRodGeometry(grip, v, k, anim) {
+  var a = anim || v.anim || {};
+  var g = rodGeometry(grip, k, a.pose, v.bend, a.slack);
+  if (v.fightFish && a.state !== 'snapped' && a.pose !== 'win')
+    g.tip.x = snap(g.tip.x + clamp((v.fightFish.x - 560) * 0.08, -12, 12));
+  return g;
 }
 function drawFightFish(c, v) {
   var f = v.fightFish, t = v.t, waterY = f.waterY, i;
@@ -808,7 +867,7 @@ function drawDockAndActors(c, v, waterY) {
   }
   if (has('tham')) drawAnchored(c, 'corner-tham', X + 104, floor + 10, 68 * k, 0.5, 1.0);
   /* ghế trang trí chỉ hiện khi nhân vật ĐỨNG — ngồi câu đã có ghế riêng, không 2 ghế */
-  if (has('ghe') && !seated) drawAnchored(c, 'corner-ghe', X + 44, floor + 4, 108 * k, 0.5, 1.0);
+  /* v11: ghế câu riêng luôn hiện đúng chỗ — không vẽ corner-ghe nữa, tránh hai ghế */
   drawAnchored(c, 'prop-basket', X + 198, floor + 6, 52 * k, 0.5, 1.0);
   if (has('den')) {
     var lr = drawAnchored(c, 'corner-den', X + 400, floor + 2, 196 * k, 0.12, 1.0);
@@ -843,32 +902,39 @@ function drawDockAndActors(c, v, waterY) {
   if (has('daigo')) drawAnchored(c, 'v8/props/corner-radio', X + 386, floor + 10, 104 * k, 0.5, 1.0);
   drawCatState(c, X + 146, floor + 2, k, t, v.catState, v.catHappy,
                standAnim ? standAnim.stateT : v.phaseT);
-  var pose = v.pose || 'idle', grip;
-  if (standAnim) grip = drawFightCharacter(c, X + 258, floor + 2, k, t, standAnim);
-  else if (pose === 'cast') {
-    /* power: giữ frame vung sau; casting: chạy 4 frame theo castU thật */
-    var el = v.phase === 'casting' ? clamp(v.castU || 0, 0, 1) * 0.62 + 0.06 : 0.16;
-    grip = drawCharacter(c, X + 258, floor + 2, k, t, 'cast', { elapsed: el });
-  } else if (pose === 'happy') grip = drawCharacter(c, X + 258, floor + 2, k, t, 'happy');   /* v7: 1 frame yên, không lặp */
-  else grip = drawCharacter(c, X + 264, floor + 2, k, t, 'idle');
-  drawAnchored(c, 'prop-bucket', X + (has('daigo') ? 322 : 382), floor + 8, 64 * k, 0.5, 1.0);
-  var bend = v.bend || 0, tip, ctrl;
-  if (standAnim) { var fg = fightRodGeometry(grip, v, k, standAnim); tip = fg.tip; ctrl = fg.ctrl; }
-  else if (pose === 'cast' && v.phase === 'casting') {
-    var u = Math.min(1, (v.castU || 0) * 3.2), e = u * u * (3 - 2 * u);
-    tip = { x: grip.x - 120 * k + e * 366 * k, y: grip.y - 142 * k - Math.sin(e * Math.PI) * 44 * k + e * 36 * k };
-    ctrl = { x: (grip.x + tip.x) / 2 + 16 * k, y: Math.min(grip.y, tip.y) - 54 * k };
-  } else if (pose === 'cast') {
-    tip = { x: grip.x - 116 * k, y: grip.y - 122 * k + bend * 18 * k };
-    ctrl = { x: grip.x - 76 * k, y: grip.y - 96 * k };
-  } else if (pose === 'happy') {
-    tip = { x: grip.x + 196 * k, y: grip.y - 66 * k }; ctrl = { x: grip.x + 108 * k, y: grip.y - 72 * k };
-  } else {
-    tip = { x: grip.x + (192 - bend * 24) * k, y: grip.y - (132 - bend * 32) * k };
-    ctrl = { x: grip.x + 100 * k, y: grip.y - 100 * k };
+  var pose = v.pose || 'idle', grip, tip, ctrl, rodDrawn = false;
+  var move = !standAnim && v.charMove ? v.charMove : null;
+  var charPose = standAnim ? standAnim.pose
+    : move ? (move.age < 0 ? (move.holdPose || 'win') : move.kind)
+    : pose === 'cast' ? 'cast' : pose === 'happy' ? 'happy' : 'idle';
+  function computeRod(g) {
+    g._k = k;
+    var fg = standAnim ? fightRodGeometry(g, v, k, standAnim)
+                       : rodGeometry(g, k, charPose, v.bend || 0, 0);
+    tip = fg.tip; ctrl = fg.ctrl;
   }
-  drawRod(c, grip, ctrl, tip, v.rodColor);
-  /* v7: bỏ sparkle quay máy xoay nhanh — giữ cần yên, cá/dây/thanh tự kể chuyện */
+  function beforeChar(g) {   /* cast-back: cần sau người */
+    if (g.rod_behind) { computeRod(g); drawRod(c, g, ctrl, tip, v.rodColor); rodDrawn = true; }
+  }
+  if (standAnim) grip = drawFightCharacter(c, X + 258, floor + 2, k, t, standAnim, beforeChar);
+  else if (move && move.age >= 0)
+    grip = drawCharacter(c, X + 258, floor + 2, k, t, move.kind,
+                         { elapsed: move.age, noRod: true, before: beforeChar });
+  else if (move)
+    grip = drawCharacter(c, X + 258, floor + 2, k, t, move.holdPose || 'win',
+                         { elapsed: 0.5, noRod: true, before: beforeChar });
+  else if (pose === 'cast') {
+    /* power: giữ cast-back; casting: back ngắn -> swing -> release theo castU */
+    var el = v.phase === 'casting'
+      ? ((v.castU || 0) < 0.14 ? 0.20 : (v.castU || 0) < 0.30 ? 0.47 : 0.60)
+      : 0.20;
+    grip = drawCharacter(c, X + 258, floor + 2, k, t, 'cast',
+                         { elapsed: el, noRod: true, before: beforeChar });
+  } else if (pose === 'happy')
+    grip = drawCharacter(c, X + 258, floor + 2, k, t, 'happy', { noRod: true, before: beforeChar });
+  else grip = drawCharacter(c, X + 258, floor + 2, k, t, 'idle', { noRod: true, before: beforeChar });
+  drawAnchored(c, 'prop-bucket', X + (has('daigo') ? 322 : 382), floor + 8, 64 * k, 0.5, 1.0);
+  if (!rodDrawn) { computeRod(grip); drawRod(c, grip, ctrl, tip, v.rodColor); }
   v._rodTip = tip; v._grip = grip;
   v._catPos = { x: X + 146, y: floor - 58 * k };
   v._dockY = floor;

@@ -24,8 +24,8 @@
    Khi lên version mới: đổi VERSION + ASSET_Q ở đây cùng lúc với
    update.js/index.html/version.json, chạy pwa-precache.js --write
    (thư mục cau-ca-chill-tests) để làm mới danh sách ảnh. */
-var VERSION = 'v10';
-var ASSET_Q = '?v=10';                 /* đúng query art.js/index.html đang dùng */
+var VERSION = 'v11';
+var ASSET_Q = '?v=11';                 /* đúng query art.js/index.html đang dùng */
 var CACHE = 'cau-ca-chill-' + VERSION;
 var NET_TIMEOUT_MS = 4000;            /* mạng treo lâu hơn thì chơi bản trong máy */
 var SHELL = ['index.html', 'manifest.webmanifest',
@@ -165,30 +165,16 @@ var ASSETS = [
   'assets-v6/env/bg-ao.png', 'assets-v6/env/bg-bien.png', 'assets-v6/env/bg-hosen.png',
   'assets-v6/env/bg-song.png', 'assets-v6/env/bg-suoi.png', 'assets-v6/env/bg-tank.png',
   'assets-v6/env/bg-trang.png', 'assets-v6/env/corner-cay.png', 'assets-v6/env/corner-den.png',
-  'assets-v6/env/corner-ghe.png', 'assets-v6/env/corner-leu.png', 'assets-v6/env/corner-o.png',
-  'assets-v6/env/corner-tham.png', 'assets-v6/env/dock.png', 'assets-v6/env/prop-basket.png',
-  'assets-v6/env/prop-bucket.png', 'assets-v6/env/tank-da.png', 'assets-v6/env/tank-den.png',
-  'assets-v6/env/tank-lau.png', 'assets-v6/env/tank-rong.png', 'assets-v6/env/tank-ruong.png',
-  'assets-v6/env/tank-sanh.png', 'assets-v6/env/tank-sen.png', 'assets-v6/env/tank-sui.png',
-  'assets-v6/actors/cat-happy-1.png', 'assets-v6/actors/cat-happy-2.png', 'assets-v6/actors/cat-happy-3.png',
-  'assets-v6/actors/cat-happy-4.png', 'assets-v6/actors/cat-idle-1.png', 'assets-v6/actors/cat-idle-2.png',
-  'assets-v6/actors/cat-idle-3.png', 'assets-v6/actors/cat-idle-4.png', 'assets-v6/actors/cat-startled-1.png',
-  'assets-v6/actors/cat-startled-2.png', 'assets-v6/actors/cat-startled-3.png', 'assets-v6/actors/cat-watch-1.png',
-  'assets-v6/actors/cat-watch-2.png', 'assets-v6/actors/cat-watch-3.png', 'assets-v6/actors/cat-watch-4.png',
-  'assets-v6/actors/char-balance-1.png', 'assets-v6/actors/char-balance-2.png', 'assets-v6/actors/char-balance-3.png',
-  'assets-v6/actors/char-balance-4.png', 'assets-v6/actors/char-cast-1.png', 'assets-v6/actors/char-cast-2.png',
-  'assets-v6/actors/char-cast-3.png', 'assets-v6/actors/char-cast-4.png', 'assets-v6/actors/char-danger-1.png',
-  'assets-v6/actors/char-danger-2.png', 'assets-v6/actors/char-danger-3.png', 'assets-v6/actors/char-danger-4.png',
-  'assets-v6/actors/char-escaped-1.png', 'assets-v6/actors/char-escaped-2.png', 'assets-v6/actors/char-happy-1.png',
-  'assets-v6/actors/char-happy-2.png', 'assets-v6/actors/char-happy-3.png', 'assets-v6/actors/char-hook-1.png',
-  'assets-v6/actors/char-hook-2.png', 'assets-v6/actors/char-hook-3.png', 'assets-v6/actors/char-idle-1.png',
-  'assets-v6/actors/char-idle-2.png', 'assets-v6/actors/char-idle-3.png', 'assets-v6/actors/char-idle-4.png',
-  'assets-v6/actors/char-pull-hard-1.png', 'assets-v6/actors/char-pull-hard-2.png', 'assets-v6/actors/char-pull-hard-3.png',
-  'assets-v6/actors/char-pull-hard-4.png', 'assets-v6/actors/char-pull-light-1.png', 'assets-v6/actors/char-pull-light-2.png',
-  'assets-v6/actors/char-pull-light-3.png', 'assets-v6/actors/char-snapped-1.png', 'assets-v6/actors/char-snapped-2.png',
-  'assets-v6/actors/char-win-1.png', 'assets-v6/actors/char-win-2.png', 'assets-v6/actors/char-win-3.png',
-  'assets-v6/actors/char-win-4.png', 'assets-v6/actors/char-yanked-1.png', 'assets-v6/actors/char-yanked-2.png',
-  'assets-v6/actors/char-yanked-3.png', 'assets-v6/actors/char-yanked-4.png', 'assets-v6/fish/ao0-golden.png',
+  'assets-v6/env/corner-leu.png', 'assets-v6/env/corner-o.png', 'assets-v6/env/corner-tham.png',
+  'assets-v6/env/dock.png', 'assets-v6/env/prop-basket.png', 'assets-v6/env/prop-bucket.png',
+  'assets-v6/env/tank-da.png', 'assets-v6/env/tank-den.png', 'assets-v6/env/tank-lau.png',
+  'assets-v6/env/tank-rong.png', 'assets-v6/env/tank-ruong.png', 'assets-v6/env/tank-sanh.png',
+  'assets-v6/env/tank-sen.png', 'assets-v6/env/tank-sui.png', 'assets-v6/actors/cat-happy-1.png',
+  'assets-v6/actors/cat-happy-2.png', 'assets-v6/actors/cat-happy-3.png', 'assets-v6/actors/cat-happy-4.png',
+  'assets-v6/actors/cat-idle-1.png', 'assets-v6/actors/cat-idle-2.png', 'assets-v6/actors/cat-idle-3.png',
+  'assets-v6/actors/cat-idle-4.png', 'assets-v6/actors/cat-startled-1.png', 'assets-v6/actors/cat-startled-2.png',
+  'assets-v6/actors/cat-startled-3.png', 'assets-v6/actors/cat-watch-1.png', 'assets-v6/actors/cat-watch-2.png',
+  'assets-v6/actors/cat-watch-3.png', 'assets-v6/actors/cat-watch-4.png', 'assets-v6/fish/ao0-golden.png',
   'assets-v6/fish/ao0-rainbow.png', 'assets-v6/fish/ao0.png', 'assets-v6/fish/ao1-golden.png',
   'assets-v6/fish/ao1-rainbow.png', 'assets-v6/fish/ao1.png', 'assets-v6/fish/ao10-golden.png',
   'assets-v6/fish/ao10-rainbow.png', 'assets-v6/fish/ao10.png', 'assets-v6/fish/ao11-golden.png',
@@ -323,6 +309,14 @@ var ASSETS = [
   'assets-v8/season/mist-b.png', 'assets-v8/season/petals.png', 'assets-v8/season/pine-snow.png',
   'assets-v8/season/snow.png', 'assets-v8/traits/hien.png', 'assets-v8/traits/khoe.png',
   'assets-v8/traits/laplanh.png', 'assets-v8/traits/lonnhanh.png', 'assets-v8/tank/bg-moon.png',
-  'assets-v8/tank/bg-reef.png', 'assets-v8/tank/bg-village.png'
+  'assets-v8/tank/bg-reef.png', 'assets-v8/tank/bg-village.png', 'assets-v11/actors/char-balance-1.png',
+  'assets-v11/actors/char-balance-2.png', 'assets-v11/actors/char-cast-back.png', 'assets-v11/actors/char-cast-release.png',
+  'assets-v11/actors/char-cast-swing.png', 'assets-v11/actors/char-danger-1.png', 'assets-v11/actors/char-danger-2.png',
+  'assets-v11/actors/char-hook.png', 'assets-v11/actors/char-pull-hard-1.png', 'assets-v11/actors/char-pull-hard-2.png',
+  'assets-v11/actors/char-pull-light-1.png', 'assets-v11/actors/char-pull-light-2.png', 'assets-v11/actors/char-ready.png',
+  'assets-v11/actors/char-rise.png', 'assets-v11/actors/char-sad.png', 'assets-v11/actors/char-sit-breathe-1.png',
+  'assets-v11/actors/char-sit-breathe-2.png', 'assets-v11/actors/char-sit-breathe-3.png', 'assets-v11/actors/char-snapped.png',
+  'assets-v11/actors/char-win-1.png', 'assets-v11/actors/char-win-2.png', 'assets-v11/actors/char-yanked-1.png',
+  'assets-v11/actors/char-yanked-2.png', 'assets-v11/actors/stool.png'
 ];
 /* PRECACHE:END */

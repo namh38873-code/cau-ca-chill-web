@@ -408,8 +408,9 @@ function expToLevel(target) {
   for (var lv = S.level; lv < target; lv++) n += L.expNeed(lv);
   return Math.max(0, n);
 }
-/* Một mục tiêu duy nhất, đúng việc đáng làm nhất lúc này — người mới
-   không phải đoán, người cũ luôn thấy cái mốc kế tiếp. */
+/* Một mục tiêu duy nhất, đúng việc đáng làm nhất lúc này. v11: chỉ còn
+   hiện trong Hồ sơ — màn câu bỏ hẳn thanh mục tiêu che cảnh (user khoanh
+   trên máy thật), badge ở thanh điều hướng dưới là đủ để biết có thưởng. */
 function nextGoal() {
   var cap = L.basketCap(S.upgrades.basket);
   if (S.basket.length >= cap) {
@@ -514,31 +515,6 @@ function nextGoal() {
   var seen = L.achValue(S, 'species');
   if (seen < 72) return { icon:'nav-collection', text:'Sổ cá ' + seen + '/72 loài — cá đêm ra khi trời tối', short:'Sổ cá ' + seen + '/72 loài', screen:'collection' };
   return { icon:'crown', text:'Trọn bộ 72 loài — giờ săn cá Cầu Vồng thôi', short:'Săn cá Cầu Vồng', screen:'fish' };
-}
-function drawGoalSign(y) {
-  var g = nextGoal(), x = UI.margin, w = contentW(), h = 68;
-  /* v9: một dòng duy nhất, bản ngắn; câu đầy đủ vẫn ở nhãn chạm/toast. */
-  c.fillStyle = 'rgba(18,52,66,.92)'; A.rr(c, x, y, w, h, 14); c.fill();
-  c.fillStyle = '#c99032'; R(x, y + 10, 4, h - 20);
-  A.drawImg(c, g.icon.indexOf('/') >= 0 ? g.icon : 'icons/' + g.icon, x + 36, y + h / 2, 42, 42);
-  textIn(g.short || g.text, x + 72, y + h / 2, UI.body, '#fff3d9', 'left', w - 124, 800);
-  A.icon(c, 'arrow-right', x + w - 26, y + h / 2, 28);
-  buttons.push({ x:x, y:y, w:w, h:h, label:'Mục tiêu: ' + g.text, o:{}, cb: function () {
-    SND.play('tap');
-    if (g.shopTab) { ui.shopTab = g.shopTab; ui.shopPage = 0; }
-    if (g.questTab) ui.questTab = g.questTab;
-    if (g.colTab) ui.colTab = g.colTab;
-    if (g.tankTab) ui.tankTab = g.tankTab;
-    if (g.mapLoc !== undefined) ui.mapLoc = g.mapLoc;
-    if (g.speciesId) { ui.colLoc = L.SPECIES_BY_ID[g.speciesId].loc;
-      ui.colFilter = 'missing'; goScreen('collection');
-      modal = { type:'species', sp:L.SPECIES_BY_ID[g.speciesId] }; }
-    else if (g.modal === 'guests') { goScreen('quests'); openGuests(); }
-    else if (g.modal === 'market') { goScreen('basket'); modal = { type:'market' }; }
-    else if (g.modal) modal = { type: g.modal };
-    else if (g.screen && g.screen !== 'fish') goScreen(g.screen);
-    else toast(g.text);
-  } });
 }
 /* ================================================================
    V8 ĐỢT 2 — dữ liệu thật cho bản đồ / hồ sơ / giỏ / bể / lịch.
@@ -1431,11 +1407,20 @@ function updateFightAnim(dt) {
    cần state/pose/slack + v.bend, cranking tắt, dây chỉ vẽ khi có cá/phao).
    Bite không cần anim giả ở đây — art.js tự vẽ đứng khi phase 'bite'. */
 var postFight = null;
+var charMove = null;   /* v11: chuyển tiếp ngồi<->đứng thuần hình ảnh, không khóa input/gameplay */
+function startSitDown(holdPose, delay) {
+  charMove = { kind:'sitDown', t0:T + (delay || 0), dur:0.50, holdPose:holdPose || null };
+}
 function postFightAnim() {
   if (!postFight) return null;
-  if (fishing.phase !== 'idle' || (postFight.modal && !modal) || T >= postFight.until) {
-    postFight = null; return null;
+  if (fishing.phase !== 'idle') { postFight = null; return null; }
+  if (postFight.modal && !modal) {   /* popup cuối đóng: giữ thắng 0,13s rồi ngồi xuống */
+    var hp = postFight.pose; postFight = null; startSitDown(hp, 0.13); return null;
   }
+  if (!postFight.modal && T >= postFight.until - 0.32) {   /* đứt/thoát: ngồi trong phần cuối post */
+    postFight = null; startSitDown(null, 0); return null;
+  }
+  if (T >= postFight.until) { postFight = null; return null; }
   var pf = postFight, age = Math.max(0, T - pf.t0), k = 1 - Math.exp(-age * 6);
   function mix(a, b) { return a + (b - a) * k; }   /* tiếp nối lò xo của outro, không giật hình */
   return { state: pf.state, pose: pf.pose, cat: pf.cat, cranking: false, stateT: age + 0.4,
@@ -1462,6 +1447,9 @@ function sceneView() {
   var inFight = (ph === 'fight' || ph === 'outro') && fishing.fight;
   if (inFight && !FA.fish) stepFightAnimator(FA, fightCtx(), 0.001);
   var post = inFight ? null : postFightAnim();   /* đứng sau popup / sau đứt-thoát */
+  if (charMove && (inFight || post || T - charMove.t0 >= charMove.dur ||
+      (ph !== 'idle' && ph !== 'waiting' && ph !== 'power'))) charMove = null;
+  var move = charMove ? { kind:charMove.kind, age:T - charMove.t0, holdPose:charMove.holdPose } : null;
   var snap = inFight ? fightAnimSnapshot(FA, fishing.fight) : post;
   /* pose v3 chỉ là tên dự phòng truyền kèm; v5 art.js không vẽ ngồi khi có
      v.anim (fight/outro/sau giằng co) hay khi phase 'bite' */
@@ -1470,7 +1458,7 @@ function sceneView() {
   var pose = snap ? (fallback[snap.pose] || 'reel')
     : ph === 'bite' ? 'hook'
     : ph === 'power' || ph === 'casting' ? 'cast'
-    : ph === 'idle' && T < charHappyUntil ? 'happy' : 'idle';
+    : ph === 'idle' && !move && T < charHappyUntil ? 'happy' : 'idle';
   var bend = ph === 'fight' ? L.clamp(fishing.fight.tension / 100, 0, 1.08)
     : ph === 'outro' ? (fishing.outro.kind === 'caught'
         ? 0.72 - L.clamp(fishing.outro.t / fishing.outro.dur, 0, 1) * 0.5
@@ -1482,7 +1470,7 @@ function sceneView() {
     catState: snap ? snap.cat
       : sceneCatState(ph, fishing.timer, fishing.biteAt, fishing.nibble),
     castU: ph === 'casting' ? Math.min(1, fishing.timer) : 0, phaseT: Math.max(0, fishing.timer || 0),
-    bend: bend, ambient: ambient, catHappy: T < catHappyUntil, bobber: null,
+    bend: bend, charMove: move, ambient: ambient, catHappy: T < catHappyUntil, bobber: null,
     fightFish: null };
   if (inFight) {
     var f = fishing.fight;
@@ -1582,36 +1570,52 @@ function drawFishScreen() {
         save(true);
       } });
   }
-  /* Một thanh, ba cột cố định: nơi câu · máy ảnh · thời tiết. */
-  c.fillStyle = 'rgba(18,52,66,.94)'; A.rr(c, UI.margin, HUD_H + 12, contentW(), 72, UI.radius); c.fill();
-  A.item(c, 'pond-sign', 54, HUD_H + 48, 52, 52);
-  textIn(loc.name + ' ›', 88, HUD_H + 48, UI.label, '#fff3d9', 'left', 206, 900);
-  buttons.push({ x:UI.margin, y:HUD_H + 12, w:288, h:72, label:'Đổi địa điểm', o:{},
+  /* v11 — một thanh duy nhất, ba cột CỐ ĐỊNH ở mọi phase/sự kiện:
+     nơi câu 20..288 · máy ảnh 288..376 · thời tiết 376..700.
+     Cỡ cột đo bằng chính PF v10: tên nơi dài nhất "Suối Trong ›" 193px
+     ở label 28/900 (chữ bắt đầu 80, trần 196), dòng trời dài nhất
+     "Chiều · Nhiều mây" 251px và "Đêm · Trăng Tròn!" 250px ở body
+     24/700 (chữ bắt đầu 432, trần 256, mép thanh 700) — một dòng,
+     không rớt/cắt/chồng, không thu chữ. Thanh sự kiện toàn chiều rộng
+     cũ bỏ hẳn cùng thanh mục tiêu: có Mưa Cá/Trăng Tròn thì cột thời
+     tiết đổi nền + icon sự kiện + tên sự kiện (như chú thích ảnh),
+     chạm cột vẫn mở Lịch bờ nước xem đủ thời tiết và phần trăm cộng.
+     Máy ảnh luôn đứng đúng chỗ; ngoài idle chỉ mờ đi và không có nút
+     (chế độ ảnh vẫn chỉ mở khi cảnh yên) nên bố cục không nhảy. */
+  var barY = HUD_H + 12;
+  c.fillStyle = 'rgba(18,52,66,.94)'; A.rr(c, UI.margin, barY, contentW(), 72, UI.radius); c.fill();
+  if (e.event) {
+    c.save(); A.rr(c, UI.margin, barY, contentW(), 72, UI.radius); c.clip();
+    c.fillStyle = e.event === 'muaca' ? 'rgba(29,79,105,.94)' : 'rgba(67,58,105,.94)';
+    R(376, barY, W - UI.margin - 376, 72);
+    c.restore();
+  }
+  c.fillStyle = 'rgba(255,255,255,.16)';
+  R(288, barY + 12, 2, 48); R(376, barY + 12, 2, 48);
+  A.item(c, 'pond-sign', 48, barY + 36, 48, 48);
+  textIn(loc.name + ' ›', 80, barY + 36, UI.label, '#fff3d9', 'left', 196, 900);
+  buttons.push({ x:UI.margin, y:barY, w:268, h:72, label:'Đổi địa điểm', o:{},
     cb:function () { if (!fishingFree()) return; ui.mapLoc = S.loc; modal = { type:'locations' }; SND.play('mapOpen'); } });
-  var wIcon = e.weather === 'mua' ? 'rain' : e.weather === 'may' ? 'cloud' : e.night ? 'moon' : 'sun';
   var wName = e.weather === 'mua' ? 'Mưa rào' : e.weather === 'may' ? 'Nhiều mây'
     : e.night ? 'Quang' : 'Nắng';
   var clock = e.night ? 'Đêm' : e.dusk ? 'Chiều' : 'Ngày';
-  A.icon(c, e.dusk ? 'sunset' : wIcon, 438, HUD_H + 48, 44);
-  textIn(clock + ' · ' + wName, 466, HUD_H + 48, UI.body, '#fff3d9', 'left', 220, 700);
-  buttons.push({ x:416, y:HUD_H + 12, w:284, h:72, label:'Thời tiết', o:{}, cb:function () {
+  var wIcon = e.event ? (e.event === 'muaca' ? 'fish-rain' : 'full-moon')
+    : e.weather === 'mua' ? 'rain' : e.weather === 'may' ? 'cloud'
+    : e.dusk ? 'sunset' : e.night ? 'moon' : 'sun';
+  A.icon(c, wIcon, 404, barY + 36, 40);
+  textIn(clock + ' · ' + (e.event ? L.EVENT_INFO[e.event].name : wName),
+    432, barY + 36, UI.body, e.event ? '#ffe79a' : '#fff3d9', 'left', 256, 700);
+  buttons.push({ x:376, y:barY, w:324, h:72, label:'Thời tiết', o:{}, cb:function () {
     if (!fishingFree()) return;
     SND.play('paper'); modal = { type:'calendar' };
   } });
-  if (fishing.phase === 'idle') {
-    c.fillStyle = 'rgba(255,255,255,.16)'; R(308, HUD_H + 24, 2, 48); R(410, HUD_H + 24, 2, 48);
-    drawCameraIcon(W / 2, HUD_H + 46);
-    buttons.push({ x:310, y:HUD_H + 12, w:100, h:72, label:'Chế độ ảnh cảnh câu', o:{},
+  c.save();
+  if (fishing.phase !== 'idle') c.globalAlpha = 0.5;
+  drawCameraIcon(332, barY + 34);
+  c.restore();
+  if (fishing.phase === 'idle')
+    buttons.push({ x:288, y:barY, w:88, h:72, label:'Chế độ ảnh cảnh câu', o:{},
       cb:function () { openPhoto('scene'); } });
-  }
-  if (e.event) {
-    var info = L.EVENT_INFO[e.event];
-    var bx3 = UI.margin, by3 = HUD_H + 96;
-    c.fillStyle = e.event === 'muaca' ? 'rgba(29,79,105,.94)' : 'rgba(67,58,105,.94)';
-    A.rr(c, bx3, by3, contentW(), 64, UI.radius); c.fill();
-    A.icon(c, e.event === 'muaca' ? 'fish-rain' : 'full-moon', bx3 + 38, by3 + 32, 46);
-    textIn(info.name + ' ' + info.desc, bx3 + 74, by3 + 32, UI.caption, '#fff3d9', 'left', contentW() - 94, 800);
-  }
   if (fishing.phase === 'waiting' && fishing.bobber && fishing.biteAt < 900) {
     /* v8: một bóng cá bơi dần tới phao — chờ không còn là màn chết,
        nhưng không lộ loài/thưởng (cá thật chỉ tung lúc giật cần) */
@@ -1641,7 +1645,6 @@ function drawFishScreen() {
     R(bx - 62, by + 58, Math.floor(124 * left / 4) * 4, 8);
     A.pxFrame(c, bx - 66, by + 54, 132, 16, 6, '#fff3d9', 2.2);
   }
-  if (fishing.phase === 'idle') drawGoalSign(e.event ? HUD_H + 172 : HUD_H + 96);
   drawBuffChips();
   drawFishControls(e);
 }
@@ -1878,7 +1881,7 @@ function resetFishing() {
   fishing = { phase:'idle', power:0, powerDir:1, quality:0, bobber:null, timer:0,
               biteAt:0, fight:null, castFrom:null, castTo:null, nibble:0, result:null,
               fightOriginX:0, outro:null };
-  FA = makeFightAnim(); postFight = null;
+  FA = makeFightAnim(); postFight = null; charMove = null;
 }
 var lastGateToast = -9;
 function startPower() {
@@ -1896,12 +1899,14 @@ function startPower() {
       if (typeof A.preloadFight === 'function') A.preloadFight();
       if (T - lastGateToast > 1.6) {          /* không spam toast mỗi chạm */
         lastGateToast = T;
-        toast('Đang tải nhân vật... ' + (st.ready || 0) + '/' + (st.total || 56));
+        toast('Đang tải nhân vật... ' + (st.ready || 0) + '/' + (st.total || 39));
       }
       return false;
     }
   }
+  var wasStanding = !!postFight || (charMove && T - charMove.t0 < 0);
   postFight = null;
+  charMove = wasStanding ? null : { kind:'standUp', t0:T, dur:0.36, holdPose:null };
   fishing.phase = 'power'; fishing.power = 0; fishing.powerDir = 1;
   return true;
 }
@@ -1909,7 +1914,8 @@ function releaseCast() {
   var p = fishing.power;
   fishing.quality = p >= 0.72 && p <= 0.92 ? 1 : p >= 0.5 ? 0.45 : 0;
   fishing.phase = 'casting'; fishing.timer = 0;
-  fishing.castFrom = { x: 470, y: HUD_H + 180 };
+  fishing.castFrom = { x: 536, y: HUD_H + 232 };   /* v11: đầu cần frame cast-release thật */
+  charMove = null;
   fishing.castTo = { x: 420 + p * 245, y: HUD_H + 824 * 0.52 + 4 };
   fishing.bobber = { x: fishing.castFrom.x, y: fishing.castFrom.y };
   S.stats.casts++; L.bump(S, 'cast'); L.useBait(S);
@@ -1985,6 +1991,8 @@ function catchSound(res, m) {
 function finishCatch(res) {           /* kho báu/rác: không có giằng co, hiện ngay */
   var a = applyCatch(res);
   resetFishing(); modal = a.modal; modal.at = T; catchSound(res, modal);
+  postFight = { pose:'win', state:'win', cat:'happy', modal:true, t0:T, until:T + 86400,
+                from:{ offsetX:0, offsetY:0, rot:0, squash:1 } };   /* đóng popup mới ngồi xuống */
   charHappyUntil = T + 2.5; catHappyUntil = T + 1.8;   /* v7: vui ngắn, yên */
   if (a.ups) levelUpToast();
   save(true);
@@ -2057,7 +2065,7 @@ function updateFishing(dt) {
     f.bobber.x = f.castFrom.x + (f.castTo.x - f.castFrom.x) * u;
     f.bobber.y = f.castFrom.y + (f.castTo.y - f.castFrom.y) * u - Math.sin(u * Math.PI) * 190;
     if (u >= 1) {
-      f.phase = 'waiting'; f.timer = 0;
+      f.phase = 'waiting'; f.timer = 0; startSitDown(null, 0);   /* biteDelay >=0,9s nên không cắn giữa lúc ngồi */
       f.biteAt = L.biteDelay(S, env(), Math.random, f.quality);
       burst(f.bobber.x, f.castTo.y, 'drop', 14); SND.play('splash');
       if (f.quality === 1) { SND.play('perfect'); burst(f.bobber.x, f.castTo.y - 20, 'spark', 12);
@@ -2073,7 +2081,7 @@ function updateFishing(dt) {
       burst(f.bobber.x, HUD_H + 824 * 0.52, 'drop', 18); buzz(60); }
   } else if (f.phase === 'bite') {
     f.timer += dt;
-    if (f.timer > 1.6) { resetFishing(); S.stats.escaped++; L.noteMiss(S, 'escaped'); toast('Cá cắn rồi chạy mất... giật nhanh hơn nhé'); SND.play('escape'); save(); }
+    if (f.timer > 1.6) { resetFishing(); startSitDown(null, 0); S.stats.escaped++; L.noteMiss(S, 'escaped'); toast('Cá cắn rồi chạy mất... giật nhanh hơn nhé'); SND.play('escape'); save(); }
   } else if (f.phase === 'fight' && f.fight) {
     var wasStruggling = !!f.fight.struggling, prevProg = f.fight.progress;
     L.stepFight(f.fight, dt, pointer.held);
@@ -3667,8 +3675,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v10 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v10', 1]].forEach(function (it, i) {
+  txt('Bản v11 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v11', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -3715,8 +3723,8 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['sparkles', 'Chữ mới dễ đọc', 'Dấu tiếng Việt đúng chỗ, không đè chữ bên cạnh.'],
-      ['nav-settings', 'Bố cục thoáng hơn', 'Mọi màn cùng một hệ lề, ít chữ dồn, thẻ thẳng hàng.'],
+      ['sparkles', 'Nhân vật vẽ lại', 'Ngồi thở nhẹ, mặt thư giãn, đứng dậy và ngồi xuống liền mạch.'],
+      ['nav-settings', 'Màn câu gọn hơn', 'Bỏ thanh dài che cảnh, thời tiết nằm trong một thanh cố định.'],
       ['nav-tank', 'Bể cá rõ tên', 'Nhãn tên cá luôn nằm trên cùng, tự né nhau, không bị cá che.'],
       ['nav-quests', 'Hồ sơ chia bốn tab', 'Tổng quan, Thống kê, Kỷ lục, Kỷ vật.'],
       ['v8/icons/set-album', 'Giữ nguyên lối chơi', 'Câu cá, bể, làng, chợ và sưu tầm giữ nguyên số liệu.'],
@@ -3800,7 +3808,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v10', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v11', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -7077,7 +7085,7 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled, pressed:!!b.pressed }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v10', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v11', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
@@ -7096,6 +7104,9 @@ window.__game = {
     return typeof A.fightDrawStats === 'function' ? A.fightDrawStats() : null; },
   gaugeLayout: function () { return lastGaugeLayout; },
   postFight: function () { return postFight; },
+  v11: { charMove:function () { return charMove; }, startPower:startPower,
+    releaseCast:releaseCast, hookFish:hookFish, updateFishing:updateFishing,
+    sceneView:sceneView, finishCatch:finishCatch, setModal:function (m) { modal = m; } },
   /* móc test sống (game offline): đặt fight/outro/bite thật ở địa điểm bất
      kỳ để chạy nhiều vòng, rồi testResetFishing() dọn sạch về idle.
      cfg: {loc, fishId, tension, progress, struggling, held, phase,
