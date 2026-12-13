@@ -3842,8 +3842,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v11 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v11', 1]].forEach(function (it, i) {
+  txt('Bản v12 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v12', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -3890,23 +3890,20 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['sparkles', 'Nhân vật vẽ lại', 'Ngồi thở nhẹ, mặt thư giãn, đứng dậy và ngồi xuống liền mạch.'],
-      ['nav-settings', 'Màn câu gọn hơn', 'Bỏ thanh dài che cảnh, thời tiết nằm trong một thanh cố định.'],
-      ['nav-tank', 'Bể cá rõ tên', 'Nhãn tên cá luôn nằm trên cùng, tự né nhau, không bị cá che.'],
-      ['nav-quests', 'Hồ sơ chia bốn tab', 'Tổng quan, Thống kê, Kỷ lục, Kỷ vật.'],
-      ['v8/icons/set-album', 'Giữ nguyên lối chơi', 'Câu cá, bể, làng, chợ và sưu tầm giữ nguyên số liệu.'],
-      ['nav-settings', 'Save cũ nguyên vẹn', 'Tiến trình, bể cá và sao lưu của bạn vẫn còn nguyên.']
+      ['cat', 'Mèo Mochi thấy trọn', 'Mochi ngồi rõ bên ghế, không còn bị ghế che.'],
+      ['nav-quests', 'Dấu Nhiệm Vụ đúng chỗ', 'Số đỏ chỉ đúng tab, trang và mục đang có thưởng.'],
+      ['items/bait-com', 'Chữ mồi không chồng', 'Tên mồi và số còn lại nằm rõ trên hai dòng riêng.']
     ];
     rows.forEach(function (it, i) {
-      var y = 338 + i * 124;
-      card(64, y, 592, 116);
+      var y = 338 + i * 228;
+      card(64, y, 592, 200);
       A.drawImg(c, it[0].indexOf('/') >= 0 ? it[0] : 'icons/' + it[0],
-        122, y + 58, 82, 82, { shadow:true });
-      txt(it[1], 182, y + 28, UI.body, INK, 'left', 900);
-      textBlock(it[2], 182, y + 52, 446, UI.caption, MUTED, 'left', 700);
+        122, y + 100, 92, 92, { shadow:true });
+      txt(it[1], 182, y + 72, UI.body, INK, 'left', 900);
+      textBlock(it[2], 182, y + 104, 446, UI.caption, MUTED, 'left', 700);
     });
     textIn('Save cũ vẫn còn nguyên.',
-      W / 2, 1112, UI.caption, TEAL_D, 'center', 600, 900);
+      W / 2, 1070, UI.caption, TEAL_D, 'center', 600, 900);
   }
   closeBtn(W - 134, 158);                        /* trên cùng */
 }
@@ -3975,7 +3972,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v11', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v12', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
