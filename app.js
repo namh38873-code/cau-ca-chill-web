@@ -3675,12 +3675,12 @@ function drawAboutModal(m) {
          textColor:page === it[1] ? '#fff' : '#5a6b63', size:24 });
   });
   if (page === 0) {
-    c.save(); A.rr(c, 64, 338, 592, 248, 24); c.clip();
+    c.save(); A.rr(c, 64, 338, 592, 240, 24); c.clip();
     var bg = A.asset('ao');
-    if (bg) A.drawCover(c, bg, 64, 338, 592, 248, 0.46);
-    else { c.fillStyle = '#37b6c9'; R(64, 338, 592, 248); }
+    if (bg) A.drawCover(c, bg, 64, 338, 592, 240, 0.46);
+    else { c.fillStyle = '#37b6c9'; R(64, 338, 592, 240); }
     ['ao10', 'ao8', 'ao2'].forEach(function (id, fi) {
-      A.drawFish(c, L.SPECIES_BY_ID[id], '', 448 + fi * 66, 528 + fi * 22,
+      A.drawFish(c, L.SPECIES_BY_ID[id], '', 448 + fi * 66, 520 + fi * 18,
         96 - fi * 12, fi % 2 ? -1 : 1, T, { phase:fi * 2, water:true });
     });
     var dock = A.v3img('dock');
@@ -3690,29 +3690,29 @@ function drawAboutModal(m) {
     A.drawCharacter(c, 306, 524, 0.74, T, 'idle');
     A.drawAnchored(c, 'prop-bucket', 396, 528, 64, 0.5, 1.0);
     c.restore();
-    A.pxFrame(c, 64, 338, 592, 248, 24, 'rgba(74,52,28,.85)', 4);
+    A.pxFrame(c, 64, 338, 592, 240, 24, 'rgba(74,52,28,.85)', 4);
     textBlock('Ngồi bên ao với mèo Mochi, câu cá theo giờ và thời tiết thật, nuôi một bể cá của riêng bạn. Không năng lượng, không quảng cáo — chỉ chill.',
-      W / 2, 604, 580, UI.caption, MUTED, 'center', 700);
+      W / 2, 588, 580, UI.caption, MUTED, 'center', 700);
     [['location', '6 địa điểm'], ['fish', '72 loài cá'], ['nav-tank', 'Nuôi bể cá']]
     .forEach(function (it, i) {
       var x = 64 + i * 200;
-      card(x, 724, 188, 68);
-      A.icon(c, it[0], x + 26, 758, 40);
-      textIn(it[1], x + 54, 758, UI.caption, INK, 'left', 126, 900);
+      card(x, 700, 188, 62);
+      A.icon(c, it[0], x + 26, 731, 40);
+      textIn(it[1], x + 54, 731, UI.caption, INK, 'left', 126, 900);
     });
-    txt('CREDITS', 64, 824, UI.caption, '#8a5a12', 'left', 900);
+    txt('CREDITS', 64, 782, UI.caption, '#8a5a12', 'left', 900);
     [['nav-fish', 'Chơi và cân bằng', 'Câu cá, bể cá, đơn làng, Sổ Khách Quý'],
      ['palette', 'Tranh pixel và chữ', 'Nhân vật, 72 loài, giao diện, font riêng'],
      ['music', 'Âm thanh', 'Nhạc và tiếng nước tự tổng hợp trong game'],
      ['cat', 'Cảm ơn bạn', 'Đã ngồi lại bên bờ nước này với Mochi']]
     .forEach(function (it, i) {
-      var y = 862 + i * 62;
-      A.icon(c, it[0], 96, y, 58, { shadow:true });
-      txt(it[1], 142, y - 20, UI.body, INK, 'left', 900);
+      var y = 840 + i * 73;
+      A.icon(c, it[0], 96, y, 54, { shadow:true });
+      txt(it[1], 142, y - 18, UI.body, INK, 'left', 900);
       textIn(it[2], 142, y + 18, UI.caption, MUTED, 'left', 528, 700);
     });
     textIn('Save trên máy bạn, file sao lưu do bạn giữ.',
-      W / 2, 1112, UI.caption, TEAL_D, 'center', 600, 800);
+      W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
       ['sparkles', 'Chữ mới dễ đọc', 'Dấu tiếng Việt đúng chỗ, không đè chữ bên cạnh.'],
