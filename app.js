@@ -1359,16 +1359,390 @@ function drawNav() {
 }
 
 /* ---------------- Màn câu cá ---------------- */
+/* ================================================================
+   V14 — HỒ SỐNG: cá nền + thủy quái có mặt thật.
+   Bỏ 8 con cố định dao động/quay đầu trong khung của v13. Hồ gồm các
+   NHÓM có trạng thái riêng (một nhóm = một đàn hoặc một con lẻ):
+   - Phần lớn bơi xuyên màn: vào từ ngoài mép, một chiều, chỉ biến mất
+     khi ra hết mép kia, con khác từ ngoài mép vào thay.
+   - Luôn có một vài con/đàn nhỏ quanh quẩn một khu vực (rong/đá/ổ cá)
+     một lúc: bơi tới điểm ngẫu nhiên quanh khu, chậm lại, nghỉ, quay
+     đầu có giảm tốc thật (gia tốc hữu hạn, không bật ngược tức thì),
+     điểm quay/độ sâu/thời gian đổi theo từng nhóm. Hết hồi quanh quẩn
+     chính nó rời khu và bơi khỏi khung hình — không con nào ở mãi.
+   - Cá nhỏ thường theo đàn, cá lớn lẻ; khác độ sâu/tốc độ, nhấp nhô
+     chỉ ±3px. Khởi tạo phân bố sẵn trong/ngoài màn cho cảnh không
+     trống, sau đó mọi con mới đều từ ngoài mép.
+   Thủy quái: đúng nơi + giờ/sự kiện + thời tiết (L.monsterPresent,
+   chưa tính vùng) là CHẮC CHẮN có mặt, không tung % xuất hiện — lượt
+   đầu trong vài giây, sau đó thỉnh thoảng bơi xuyên màn tầng sâu rồi
+   nghỉ ngoài khung. Sai điều kiện không có lượt mới; hết điều kiện
+   giữa lúc bơi rảnh thì bơi ra tự nhiên. Cắn vẫn nguyên tỉ lệ v13 ở
+   logic.js: trúng thì CHÍNH con đang có mặt quay lại/bơi tới phao
+   (steering có gia tốc, cá nhỏ tản), miệng chạm mồi rồi mới cắn;
+   không trúng nó cứ bơi ngang tầng sâu, không lao phao giả vờ.
+   Trạng thái thuần giao diện: không vào save, không đụng kinh tế.
+   stepPond tự kẹp dt <= 0,05s nên ẩn tab/quay lại không nhảy/dồn cá.
+   ================================================================ */
+var POND_ROLES = [
+  { id:'loiter-school', kind:'loiter', n:[4, 4], cls:'small',  y:[612, 692], home:[140, 370] },
+  { id:'loiter-pair',   kind:'loiter', n:[2, 2], cls:'small',  y:[700, 782], home:[420, 595] },
+  { id:'loiter-solo',   kind:'loiter', n:[1, 1], cls:'large',  y:[778, 850], home:[230, 470] },
+  { id:'cross-school',  kind:'cross',  n:[4, 4], cls:'small',  y:[618, 706] },
+  { id:'cross-trio',    kind:'cross',  n:[3, 3], cls:'medium', y:[706, 790] },
+  { id:'cross-large',   kind:'cross',  n:[1, 1], cls:'large',  y:[782, 856] },
+  { id:'cross-medium',  kind:'cross',  n:[1, 1], cls:'medium', y:[600, 674] }
+];
+var POND_MONSTER_SIZE = { 'cu-tre':404, 'thuong-luong':448, 'sen-ma':396,
+  'thuy-quai-song':448, 'ong-kinh':432, 'nguyet-long':400 };
+var pond = null, pondSeq = 0;
+function pondRand(p, a, b) { return a + p.rng() * (b - a); }
+function pondSpecies(p, cls, e) {
+  var used = {};
+  p.slots.forEach(function (s) { if (s.group) used[s.group.sp.id] = 1; });
+  var pool = L.SPECIES.filter(function (s) { return s.loc === p.loc && s.rarity <= 2; });
+  var weights = pool.map(function (sp) {
+    var w = [5, 2.2, 0.5][sp.rarity];                  /* hiếm nền không dày */
+    if (cls === 'small') w *= sp.baseSize <= 24 ? 2.2 : sp.baseSize <= 38 ? 1 : 0.35;
+    else if (cls === 'large') w *= sp.baseSize >= 34 ? 2.4 : sp.baseSize >= 24 ? 1 : 0.3;
+    if (sp.night) w *= e && e.night ? 1.7 : 0.35;      /* cá đêm ra đêm */
+    if (used[sp.id]) w *= 0.22;                        /* hồ đa loài, không trùng đàn */
+    return w;
+  });
+  var total = weights.reduce(function (a, b) { return a + b; }, 0), r = p.rng() * total;
+  for (var i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
+  return pool[0];
+}
+function pickLoiterTarget(p, g) {
+  /* Điểm tới mới thường ở phía kia của khu vực nhưng không luôn luôn,
+     bán kính/độ sâu ngẫu nhiên từng lượt: không lộ vòng lặp máy móc. */
+  var away = g.x <= g.homeX ? 1 : -1;
+  var side = p.rng() < 0.78 ? away : -away;
+  g.tx = L.clamp(g.homeX + side * g.radius * pondRand(p, 0.42, 1), 76, 644);
+  g.ty = L.clamp(g.homeY + (p.rng() - 0.5) * 54, 598, 864);
+  g.targetT = 0;
+}
+function spawnPondGroup(p, slot, ctx, opts) {
+  opts = opts || {}; ctx = ctx || {};
+  var role = slot.role, cls = role.cls;
+  var n = role.n[0] + Math.floor(p.rng() * (role.n[1] - role.n[0] + 1));
+  var base = cls === 'small' ? pondRand(p, 58, 72)
+    : cls === 'medium' ? pondRand(p, 78, 96) : pondRand(p, 106, 134);
+  var members = [];
+  for (var i = 0; i < n; i++)
+    members.push({
+      ox: n === 1 ? 0 : 42 - i * 46 + (i ? (p.rng() - 0.5) * 16 : 0),
+      dy: n === 1 || i === 0 ? 0 : (i % 2 ? 1 : -1) * pondRand(p, 16, 36),
+      size: Math.round(base * pondRand(p, 0.88, 1.08) / 2) * 2,
+      phase: p.rng() * 9 });
+  var g = { id: ++pondSeq, role: role.id, kind: role.kind, cls: cls,
+    sp: pondSpecies(p, cls, ctx.env), members: members,
+    x: 0, y: 0, baseY: pondRand(p, role.y[0], role.y[1]), ty: 0,
+    dir: 1, heading: 1, vel: 0, travelDir: 1, exitDir: 1, state: role.kind,
+    speed: (cls === 'small' ? pondRand(p, 40, 56)
+      : cls === 'medium' ? pondRand(p, 32, 46) : pondRand(p, 25, 36)) *
+      (role.kind === 'loiter' ? 0.86 : 1),
+    phase: p.rng() * 9, age: 0, fleeT: 0, fleeCd: 0, fleeDir: 1, fleeMul: 1, fleeY: 0,
+    homeX: 0, homeY: 0, radius: 0, loiterLeft: 0, tx: 0, targetT: 0, pauseT: 0, turns: 0 };
+  g.ty = g.baseY; g.y = g.baseY; g.fleeY = g.baseY;
+  g.halfW = Math.max.apply(null, members.map(function (m) {
+    return Math.abs(m.ox) + m.size / 2; })) + 8;
+  /* Mép thật của đàn: con dẫn đầu / con cuối, để đàn vào khung ngay
+     khi sinh ngoài mép chứ không bơi không hình cả đoạn dài. */
+  g.lead = Math.max.apply(null, members.map(function (m) { return m.ox + m.size / 2; }));
+  g.trail = -Math.min.apply(null, members.map(function (m) { return m.ox - m.size / 2; }));
+  if (role.kind === 'loiter') {
+    g.homeX = role.id === 'loiter-school' && ctx.hotspotX && p.rng() < 0.55
+      ? L.clamp(ctx.hotspotX + (p.rng() - 0.5) * 90, 140, 600)   /* quanh ổ cá */
+      : pondRand(p, role.home[0], role.home[1]);
+    g.homeY = g.baseY;
+    g.radius = cls === 'large' ? pondRand(p, 72, 122) : pondRand(p, 88, 150);
+    g.loiterLeft = opts.loiterLeft !== undefined ? opts.loiterLeft : pondRand(p, 26, 44);
+    if (opts.initial) {
+      g.state = 'loiter';
+      g.x = L.clamp(g.homeX + (p.rng() - 0.5) * g.radius * 1.2, 70, 650);
+      g.dir = p.rng() < 0.5 ? 1 : -1; g.vel = g.dir * g.speed * 0.6;
+      pickLoiterTarget(p, g);
+    } else {
+      g.state = 'enter';
+      g.dir = g.homeX < W / 2 ? 1 : -1;                /* vào từ mép gần khu vực */
+      g.x = g.dir > 0 ? -g.lead - 12 : W + g.lead + 12;
+      g.vel = g.dir * g.speed;
+    }
+  } else {
+    g.state = 'cross';
+    g.travelDir = opts.dir || (p.rng() < 0.5 ? 1 : -1);
+    g.dir = g.travelDir;
+    g.x = opts.initial ? opts.x
+      : g.travelDir > 0 ? -g.lead - 12 : W + g.lead + 12;
+    g.vel = g.dir * g.speed;
+  }
+  g.heading = g.dir;
+  slot.group = g; slot.wait = 0;
+  return g;
+}
+function makePond(loc, rng, ctx) {
+  var p = { loc: loc, rng: rng || Math.random, time: 0,
+    slots: POND_ROLES.map(function (role) { return { role: role, group: null, wait: 0 }; }),
+    monster: { id: '', mode: 'gone', x: -400, y: 776, dir: 1, vx: 0, vy: 0, rot: 0,
+      size: 404, speed: 82, depthY: 776, restT: 0, passes: 0, lastDir: 1,
+      wasPresent: false, present: false, biteReady: false, approach: null } };
+  var loiterStart = [27, 17, 36];                      /* so le: không rời cùng lúc */
+  var crossStart = [ { x:180, dir:1 }, { x:540, dir:-1 }, { x:660, dir:-1 }, { x:360, dir:1 } ];
+  p.slots.forEach(function (slot, i) {
+    if (slot.role.kind === 'loiter')
+      spawnPondGroup(p, slot, ctx, { initial: true,
+        loiterLeft: loiterStart[i] + p.rng() * 7 });
+    else {
+      var cs = crossStart[i - 3];
+      spawnPondGroup(p, slot, ctx, { initial: true,
+        x: cs.x + (p.rng() - 0.5) * 110, dir: p.rng() < 0.72 ? cs.dir : -cs.dir });
+    }
+  });
+  return p;
+}
+function stepPondGroup(p, g, dt) {
+  g.age += dt; g.fleeCd -= dt;
+  var desired = 0, targetY = g.ty;
+  if (g.fleeT > 0) {
+    g.fleeT -= dt;
+    desired = g.fleeDir * g.speed * g.fleeMul; targetY = g.fleeY;
+    if (g.state === 'loiter') g.loiterLeft -= dt;
+  } else if (g.state === 'cross') {
+    desired = g.travelDir * g.speed * (1 + Math.sin(p.time * 0.32 + g.phase) * 0.08);
+  } else if (g.state === 'enter') {
+    var dh = g.homeX - g.x;
+    if (Math.abs(dh) < 30) { g.state = 'loiter'; pickLoiterTarget(p, g); }
+    else desired = (dh > 0 ? 1 : -1) * Math.min(g.speed * 1.7, 22 + Math.abs(dh) * 0.7);
+    targetY = g.homeY;
+  } else if (g.state === 'loiter') {
+    g.loiterLeft -= dt;
+    if (g.loiterLeft <= 0) {
+      g.state = 'leave';                               /* hết hồi: bơi khỏi khung */
+      g.exitDir = p.rng() < 0.62 ? g.dir : (g.x < W / 2 ? -1 : 1);
+    } else if (g.pauseT > 0) {
+      g.pauseT -= dt; desired = g.dir * 5;             /* lững lờ một nhịp */
+      if (g.pauseT <= 0) pickLoiterTarget(p, g);
+    } else {
+      g.targetT += dt;
+      var d = g.tx - g.x;
+      if (Math.abs(d) < 13 || g.targetT > 14) g.pauseT = pondRand(p, 0.7, 2.2);
+      else desired = (d > 0 ? 1 : -1) * Math.min(g.speed, 13 + Math.abs(d) * 0.52);
+    }
+  } else if (g.state === 'leave') {
+    desired = g.exitDir * g.speed * 1.45;
+  }
+  if (g.state === 'leave' && g.fleeT <= 0) desired = g.exitDir * g.speed * 1.45;
+  /* Ngoài khung thì bơi nhanh hơn một chút: hồ không có khoảnh khắc
+     thưa khi nhiều nhóm cùng lúc đang vào/ra mép. */
+  if ((g.x < -24 || g.x > W + 24) && g.state !== 'loiter' && g.fleeT <= 0) desired *= 1.55;
+  /* Gia tốc hữu hạn: quay đầu = chậm dần, gần đứng, rồi mới tăng tốc
+     chiều kia; mặt chỉ lật khi đã thật sự bơi chiều mới. */
+  var accel = (g.cls === 'large' ? 48 : 74) * (g.fleeT > 0 ? 2.4 : 1);
+  g.vel += L.clamp(desired - g.vel, -accel * dt, accel * dt);
+  g.x += g.vel * dt;
+  var oldDir = g.dir;
+  if (g.vel > 5) g.dir = 1; else if (g.vel < -5) g.dir = -1;
+  if (g.dir !== oldDir) g.turns++;
+  g.heading += L.clamp(g.dir - g.heading, -dt * 1.25, dt * 1.25);
+  g.baseY += (targetY - g.baseY) * (1 - Math.exp(-dt * (g.fleeT > 0 ? 2.2 : 0.55)));
+  g.y = g.baseY + Math.sin(p.time * 0.8 + g.phase) * 3;
+  var outDir = g.state === 'cross' ? g.travelDir : g.state === 'leave' ? g.exitDir : 0;
+  return !(outDir > 0 && g.x - g.trail > W + 10) && !(outDir < 0 && g.x + g.trail < -10);
+}
+function monsterMouthOffset(id, size, dir) {
+  var meta = A.monsterMeta[id] || [282, 160, [[0.05, 0.5], [0.05, 0.5], [0.05, 0.5]]];
+  var h = size * meta[1] / meta[0], mo = meta[2][1];
+  var mx = dir > 0 ? 1 - mo[0] : mo[0];                /* ảnh gốc đầu trái */
+  return { x: (mx - 0.5) * size, y: (mo[1] - 0.5) * h, h: h };
+}
+function pondMonsterMouth(m) {
+  var o = monsterMouthOffset(m.id, m.size, m.dir);
+  return { x: m.x + o.x, y: m.y + o.y };
+}
+function startMonsterPass(p) {
+  var m = p.monster;
+  m.dir = p.rng() < 0.8 ? -m.lastDir : (p.rng() < 0.5 ? 1 : -1);
+  m.lastDir = m.dir; m.mode = 'pass'; m.passes++; m.approach = null; m.biteReady = false;
+  m.depthY = pondRand(p, 752, 796); m.y = m.depthY;
+  m.speed = pondRand(p, 80, 98);
+  m.x = m.dir > 0 ? -m.size / 2 - 14 : W + m.size / 2 + 14;
+  m.vx = m.dir * m.speed; m.vy = 0; m.rot = 0;
+}
+function startMonsterLeave(p) {
+  var m = p.monster;
+  if (m.mode !== 'approach' && m.mode !== 'bite') return;
+  m.mode = 'leave'; m.approach = null; m.biteReady = false;
+  m.lastDir = m.dir;
+}
+/* Trúng tỉ lệ cắn v13: chính con đang có mặt đi tới mồi. Đường bơi có
+   điểm đệm (vòng xuống sâu nếu đang ở phía kia/đang bơi ngược, rồi
+   trườn tầng sâu, cuối mới ngoi lên) và steering gia tốc hữu hạn nên
+   quay đầu thành cung thật. Cắn chỉ sẵn sàng khi miệng đã chạm mồi. */
+function startMonsterApproach(p, bobberX, opts) {
+  opts = opts || {};
+  var m = p.monster;
+  if (!m.id) {
+    var mon = L.MONSTERS.filter(function (x) { return x.loc === p.loc; })[0];
+    m.id = mon.id; m.size = POND_MONSTER_SIZE[mon.id] || 404;
+  }
+  var bait = { x: bobberX, y: WATER_Y + 58 };
+  var off = monsterMouthOffset(m.id, m.size, 1);
+  var end = { x: bait.x - off.x, y: bait.y - off.y };  /* tới từ trái: thân còn trong khung */
+  if (m.mode === 'rest' || m.mode === 'gone' || m.x + m.size / 2 < 0 || m.x - m.size / 2 > W) {
+    m.x = -m.size / 2 - 24; m.y = 776; m.dir = 1; m.vx = 58; m.vy = 0; m.rot = 0;
+  }
+  var points = [];
+  var needLoop = m.dir > 0 ? m.x > end.x - 60 : m.x > end.x - 180;
+  if (needLoop)                                        /* đang ở phải/quá phao: vòng sâu xuống trái */
+    points.push({ x: Math.max(66, end.x - 268), y: 794 });
+  if (m.x < end.x - 195 || points.length)
+    points.push({ x: end.x - 145, y: 754 });
+  points.push(end);
+  var dist = 0, px = m.x, py = m.y;
+  points.forEach(function (q) { dist += Math.hypot(q.x - px, q.y - py); px = q.x; py = q.y; });
+  m.mode = 'approach'; m.biteReady = false;
+  m.approach = { bait: bait, end: end, points: points, idx: 0, t: 0,
+    delay: opts.delay !== undefined ? opts.delay : 0.55,
+    maxSpeed: L.clamp(dist / 2.2, 140, 272), lunge: null, dist: dist };
+  return m.approach.delay + dist / (m.approach.maxSpeed * 0.78) + 0.4;
+}
+function stepPondMonster(p, dt, ctx) {
+  var m = p.monster;
+  var present = L.monsterPresent(p.loc, ctx.env);
+  m.present = !!present;
+  if (present && m.id !== present.id) {
+    m.id = present.id; m.size = POND_MONSTER_SIZE[present.id] || 404;
+  }
+  if (present && !m.wasPresent && m.mode === 'gone') {
+    m.mode = 'rest'; m.restT = pondRand(p, 0.7, 1.8);  /* lượt đầu trong vài giây */
+  }
+  m.wasPresent = !!present;
+  if (!present && m.mode === 'rest') m.mode = 'gone'; /* bơi rảnh dở thì cứ bơi ra */
+  if (m.mode === 'rest') {
+    if (!ctx.monsterFight) {                            /* đang giằng co: chưa đếm nghỉ */
+      m.restT -= dt;
+      if (m.restT <= 0 && present) startMonsterPass(p);
+    }
+    return;
+  }
+  if (m.mode === 'gone') return;
+  if (m.mode === 'pass' || m.mode === 'leave') {
+    var sp = m.mode === 'pass' ? m.speed : 158;
+    var ty = m.mode === 'pass' ? m.depthY + Math.sin(p.time * 0.55) * 6 : 788;
+    m.vx += L.clamp(m.dir * sp - m.vx, -130 * dt, 130 * dt);
+    m.vy = (ty - m.y) * 1.4;
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    m.rot = L.clamp(m.vy / 460, -0.12, 0.12) * m.dir;
+    if ((m.dir > 0 && m.x - m.size / 2 > W + 16) || (m.dir < 0 && m.x + m.size / 2 < -16)) {
+      m.mode = present ? 'rest' : 'gone';
+      m.restT = pondRand(p, 12, 20); m.vx = 0; m.vy = 0; m.rot = 0;
+    }
+    return;
+  }
+  if (m.mode === 'bite') {
+    m.y = m.approach.end.y + Math.sin(p.time * 7) * 3; /* ngậm mồi, giằng nhẹ */
+    m.rot = 0;
+    return;
+  }
+  if (m.mode !== 'approach' || !m.approach) return;
+  var a = m.approach; a.t += dt;
+  if (a.delay > 0) {                                   /* nghe tiếng phao, bơi tiếp một nhịp */
+    a.delay -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
+    return;
+  }
+  if (a.lunge) {
+    a.lunge.t += dt;
+    var u = L.clamp(a.lunge.t / 0.3, 0, 1), e = u * u * (3 - 2 * u);
+    m.x = a.lunge.x + (a.end.x - a.lunge.x) * e;
+    m.y = a.lunge.y + (a.end.y - a.lunge.y) * e;
+    m.rot *= 1 - u;
+    if (u >= 1) { m.mode = 'bite'; m.biteReady = true; m.vx = 0; m.vy = 0; m.dir = 1; }
+    return;
+  }
+  var target = a.points[a.idx], last = a.idx === a.points.length - 1;
+  var dx = target.x - m.x, dy = target.y - m.y, dist = Math.hypot(dx, dy) || 1;
+  if (!last && dist < 92) { a.idx++; return; }
+  if (last && dist < 20) { a.lunge = { x: m.x, y: m.y, t: 0 }; return; }
+  var maxSpeed = a.maxSpeed * (a.t > 7.5 ? 1.45 : 1);
+  var want = last ? Math.min(maxSpeed, 46 + dist * 0.85) : maxSpeed;
+  var dvx = dx / dist * want - m.vx, dvy = dy / dist * want - m.vy;
+  var dv = Math.hypot(dvx, dvy), cap = 265 * dt;
+  if (dv > cap) { dvx *= cap / dv; dvy *= cap / dv; }
+  m.vx += dvx; m.vy += dvy; m.x += m.vx * dt; m.y += m.vy * dt;
+  if (m.vx > 10) m.dir = 1; else if (m.vx < -10) m.dir = -1;
+  m.rot = L.clamp(m.vy / 430, -0.15, 0.15) * m.dir;
+}
+function stepPond(p, dt, ctx) {
+  ctx = ctx || {};
+  dt = L.clamp(+dt || 0, 0, 0.05);                      /* ẩn tab lâu cũng không nhảy */
+  if (!dt) return p;
+  p.time += dt;
+  stepPondMonster(p, dt, ctx);
+  var m = p.monster;
+  if (m.mode === 'pass' || m.mode === 'approach' || m.mode === 'bite') {
+    var headX = m.x + m.dir * m.size * 0.42, hot = m.mode !== 'pass';
+    p.slots.forEach(function (slot) {
+      var g = slot.group;
+      if (!g || g.fleeT > 0 || g.fleeCd > 0 || g.x < -40 || g.x > W + 40) return;
+      if (Math.abs(g.x - headX) < (hot ? 265 : 195) && Math.abs(g.y - m.y) < (hot ? 180 : 135)) {
+        g.fleeT = hot ? pondRand(p, 1.1, 1.8) : pondRand(p, 0.7, 1.1);
+        g.fleeCd = hot ? 4.5 : 7;
+        g.fleeDir = g.x < m.x ? -1 : 1;
+        g.fleeMul = (hot ? 2.35 : 1.6) * (g.cls === 'large' ? 0.72 : 1);
+        g.fleeY = L.clamp(g.baseY + (g.baseY < m.y ? -36 : 44), 600, 862);
+      }
+    });
+  }
+  p.slots.forEach(function (slot) {
+    if (!slot.group) {
+      slot.wait -= dt;
+      if (slot.wait <= 0) spawnPondGroup(p, slot, ctx, {});
+      return;
+    }
+    if (!stepPondGroup(p, slot.group, dt)) {
+      slot.group = null;
+      slot.wait = slot.role.kind === 'loiter' ? pondRand(p, 0, 1) : pondRand(p, 0.2, 1.8);
+    }
+  });
+  return p;
+}
+function pondFishViews(p) {
+  var out = [];
+  p.slots.forEach(function (slot) {
+    var g = slot.group; if (!g) return;
+    g.members.forEach(function (mb) {
+      out.push({ sp: g.sp, x: g.x + g.heading * mb.ox,
+        y: g.y + mb.dy + Math.sin(p.time * 1.1 + mb.phase) * 2,
+        dir: g.dir, size: mb.size, phase: mb.phase, baseY: g.baseY,
+        groupId: g.id, kind: g.kind, state: g.state });
+    });
+  });
+  return out.sort(function (a, b) { return b.y - a.y; });   /* sâu vẽ trước */
+}
+function pondMonsterView(p) {
+  var m = p && p.monster;
+  if (!m || (m.mode !== 'pass' && m.mode !== 'approach' &&
+             m.mode !== 'bite' && m.mode !== 'leave')) return null;
+  if (m.x + m.size / 2 < -20 || m.x - m.size / 2 > W + 20) return null;
+  return { id: m.id, x: m.x, y: m.y, dir: m.dir, size: m.size, rot: m.rot,
+    mode: m.mode, deep: m.mode === 'pass' || m.mode === 'leave',
+    dark: L.clamp((m.y - 600) / 195, 0, 1) * 0.34 + 0.04 };
+}
 function ensureAmbient() {
-  if (ambientLoc === S.loc && ambient.length) return;
-  ambientLoc = S.loc; ambient = [];
-  var pool = L.SPECIES.filter(function (s) { return s.loc === S.loc && s.rarity <= 2; });
-  for (var i = 0; i < 8; i++)
-    ambient.push({ sp: pool[Math.floor(Math.random() * pool.length)],
-      x: 80 + Math.random() * 560, y: 620 + Math.random() * 260,
-      dir: Math.random() < 0.5 ? 1 : -1, speed: 22 + Math.random() * 38,
-      size: 50 + Math.random() * 52, phase: Math.random() * 9, baseY: 0 });
-  ambient.forEach(function (a) { a.baseY = a.y; });
+  if (ambientLoc === S.loc && pond && pond.loc === S.loc) return;
+  ambientLoc = S.loc;
+  pond = makePond(S.loc, Math.random,
+    { env: env(), hotspotX: currentHotspot ? castX(currentHotspot.x) : null });
+  ambient = pondFishViews(pond);
+}
+function updatePond(dt) {
+  ensureAmbient();
+  stepPond(pond, dt, { env: env(), phase: fishing.phase,
+    monsterFight: !!(fishing.fight && fishing.fight.monsterId &&
+      (fishing.phase === 'fight' || fishing.phase === 'outro')),
+    hotspotX: currentHotspot ? castX(currentHotspot.x) : null });
+  ambient = pondFishViews(pond);
 }
 
 /* ================================================================
@@ -1399,12 +1773,9 @@ function castShadowView() {
   var u = f.phase === 'bite' ? 1 : L.clamp(f.timer / Math.max(0.1, f.biteAt), 0, 1);
   if (u < 0.12) return null;
   var e = u * u * (3 - 2 * u), sh = cast.shadow;
-  if (sh.kind === 'monster') {
-    var ms = L.clamp(400 + sh.scale * 34, 430, 500);
-    return { kind:'monster', monsterId:sh.monsterId, size:ms, dir:-1,
-      x: 650 + (548 - 650) * e, y: WATER_Y + 238 - 62 * e + Math.sin(T * 1.4) * 6,
-      alpha: 0.5 + e * 0.5 };
-  }
+  /* V14: thủy quái không còn là bóng riêng hiện từ hư không — chính
+     con đang bơi trong hồ (v.pondMonster) quay lại cắn phao. */
+  if (sh.kind === 'monster') return null;
   if (sh.kind === 'fish') {
     var sp = L.SPECIES_BY_ID[sh.sp];
     var size = L.clamp(82 + sh.scale * 58, 92, 226);
@@ -1549,7 +1920,7 @@ function stepFightAnimator(a, ctx, dt) {
   /* cá: surge ra xa khi giãy, giành khoảng cách khi nhả */
   var surgeTo = f.struggling ? 38 * a.amp : held ? -8 : 16;
   a.surge += (surgeTo - a.surge) * (1 - Math.exp(-dt * 3.4));
-  var size = f.monsterId ? 438 : L.clamp(96 + (ctx.sp ? ctx.sp.rarity * 15 : 0) +
+  var size = f.monsterId ? (POND_MONSTER_SIZE[f.monsterId] || 438) : L.clamp(96 + (ctx.sp ? ctx.sp.rarity * 15 : 0) +
     (ctx.sp && ctx.sp.baseSize ? (f.fish.size / ctx.sp.baseSize - 1) * 26 : 0), 88, 178);
   var target = o && f.monsterId
     ? (function () { var u2 = L.clamp(o.t / o.dur, 0, 1);
@@ -1563,7 +1934,17 @@ function stepFightAnimator(a, ctx, dt) {
   if (!a.fish || dt <= 0) a.fish = { x: target.x, y: target.y, dir: target.dir, rot: target.rot };
   else {
     var fk = 1 - Math.exp(-dt * (o ? 30 : 5.2));    /* outro bám cung bay, fight thì có quán tính */
-    a.fish.x += (target.x - a.fish.x) * fk; a.fish.y += (target.y - a.fish.y) * fk;
+    var fdx = (target.x - a.fish.x) * fk, fdy = (target.y - a.fish.y) * fk;
+    if (f.monsterId && !o) {
+      /* V14 QA: con quái khổng lồ có tốc độ tối đa thật. Không kẹp thì
+         lò xo fight kéo nó từ chỗ ngậm mồi sang vị trí giằng co hơn
+         60px trong vài khung hình (nhìn như nhảy hình); kẹp 165px/s
+         để nó lao ra/lặn xuống thành chuyển động liên tục, cỡ giữ
+         nguyên cỡ đang bơi trong hồ ở trên. */
+      var fd = Math.hypot(fdx, fdy), fcap = 165 * dt;
+      if (fd > fcap) { fdx *= fcap / fd; fdy *= fcap / fd; }
+    }
+    a.fish.x += fdx; a.fish.y += fdy;
     a.fish.rot += (target.rot - a.fish.rot) * (1 - Math.exp(-dt * 10));
     if (target.dir !== a.fish.dir && (o || a.dirT > 0.38)) { a.fish.dir = target.dir; a.dirT = 0; }
   }
@@ -1690,7 +2071,7 @@ function sceneView() {
     hotspot: currentHotspot ? { x:castX(currentHotspot.x),
       y:WATER_Y + 10 + (currentHotspot.y - CAST_Y) * 36,
       hit:!!(fishing.cast && fishing.cast.hotspotHit), castsLeft:currentHotspot.castsLeft } : null,
-    castShadow: castShadowView(),
+    castShadow: castShadowView(), pondMonster: pondMonsterView(pond),
     castU: ph === 'casting' ? Math.min(1, fishing.timer) : 0, phaseT: Math.max(0, fishing.timer || 0),
     bend: bend, charMove: move, ambient: ambient, catHappy: T < catHappyUntil, bobber: null,
     fightFish: null };
@@ -1706,7 +2087,8 @@ function sceneView() {
     v.bobber = { x: snap.bobber.x, y: snap.bobber.y, ripple: snap.bobber.ripple,
                  bite: ph === 'fight' };
   } else if (fishing.bobber) {
-    var dip = ph === 'bite' ? 18
+    var dip = ph === 'bite'
+        ? (fishing.cast && fishing.cast.result.type === 'monster' ? 32 : 18)
       : fishing.nibble > 0 ? Math.sin(T * 6) * 3 + 5 : Math.sin(T * 2.6 + fishing.bobber.x * 0.04) * 4;
     v.bobber = { x: fishing.bobber.x,
       y: ph === 'casting' ? fishing.bobber.y : WATER_Y + 4 + dip,
@@ -2144,6 +2526,9 @@ function fishButtonTap() {
   }
 }
 function resetFishing() {
+  /* Thu cần giữa lúc quái đang tới / cắn hụt: nó lặn xuống bơi khỏi
+     khung tự nhiên, không biến mất tại chỗ. */
+  if (pond) startMonsterLeave(pond);
   fishing = { phase:'idle', power:0, powerDir:1, quality:0, bobber:null, timer:0,
               biteAt:0, fight:null, castFrom:null, castTo:null, nibble:0, result:null,
               fightOriginX:0, outro:null, cast:null, baitId:null, zone:'mid', advice:null };
@@ -2207,6 +2592,15 @@ function hookFish() {
   fishing.fightOriginX = fishing.bobber.x; fishing.outro = null;
   fishing._stage = fishing.fight.stage;
   FA = makeFightAnim();
+  if (res.type === 'monster' && pond && pond.monster.mode === 'bite') {
+    /* V14: giằng co bắt đầu ĐÚNG chỗ con quái đang ngậm mồi, cùng hướng;
+       nó lao ra xa rồi mới quay đầu về bờ, không nhảy/lật hình tức thì.
+       Con trong hồ nghỉ ngoài khung suốt trận (một con duy nhất). */
+    FA.fish = { x: pond.monster.x, y: pond.monster.y, dir: pond.monster.dir, rot: 0 };
+    FA.dirT = -1.1;
+    pond.monster.mode = 'rest'; pond.monster.biteReady = false;
+    pond.monster.approach = null; pond.monster.restT = 18 + Math.random() * 10;
+  }
   stepFightAnimator(FA, fightCtx(), 0.001);
   burst(fishing.bobber.x, WATER_Y, 'drop', res.type === 'monster' ? 38 : 22);
   if (res.type === 'monster') {
@@ -2375,6 +2769,13 @@ function updateFishing(dt) {
       f.cast = L.prepareCast(S, { loc:S.loc, env:env(), zone:f.zone, quality:f.quality,
         x:f.castPower, y:CAST_Y, baitId:f.baitId, rng:Math.random, now:Date.now() });
       f.biteAt = f.cast.biteDelay; f._monsterHeard = false;
+      /* V14: tỉ lệ cắn vẫn nguyên v13 (prepareCast ở trên). Trúng quái
+         thì chính con đang có mặt bơi tới mồi và nhịp chờ là quãng bơi
+         thật của nó; không trúng thì không đụng gì tới nó cả. */
+      if (f.cast.result.type === 'monster') {
+        ensureAmbient();
+        f.biteAt = Math.max(2.4, startMonsterApproach(pond, f.bobber.x));
+      }
       currentHotspot = L.hotspotInfo(S, S.loc, Date.now());
       save(true);
       burst(f.bobber.x, f.castTo.y, 'drop', 14); SND.play('splash');
@@ -2391,10 +2792,15 @@ function updateFishing(dt) {
       if (f.bobber) burst(f.bobber.x, WATER_Y, 'drop', 5); }
     if (f.cast && f.cast.shadow.kind === 'monster' && !f._monsterHeard &&
         f.timer > f.biteAt * 0.45) { f._monsterHeard = true; SND.play('monsterAppear'); buzz(35); }
-    if (f.timer >= f.biteAt) {
+    /* Quái: chỉ cắn khi miệng đã chạm mồi (biteReady), không cắn theo
+       đồng hồ; 14 giây là lưới an toàn không bao giờ chạm trong test. */
+    var monsterWait = f.cast && f.cast.result.type === 'monster';
+    if (monsterWait ? (pond && pond.monster.biteReady) || f.timer > 14
+                    : f.timer >= f.biteAt) {
       if (f.cast) { L.commitCastBite(S, f.cast, Date.now()); save(true); }
       f.phase = 'bite'; f.timer = 0; SND.play('bite');
-      burst(f.bobber.x, HUD_H + 824 * 0.52, 'drop', 18); buzz(60); }
+      burst(f.bobber.x, HUD_H + 824 * 0.52, 'drop', monsterWait ? 34 : 18);
+      buzz(monsterWait ? 90 : 60); }
   } else if (f.phase === 'bite') {
     f.timer += dt;
     if (f.timer > 1.6) {
@@ -4251,8 +4657,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v13 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v13', 1]].forEach(function (it, i) {
+  txt('Bản v14 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v14', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -4299,11 +4705,11 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['v13/icons/o-ca', 'Ba vùng nước + ổ cá', 'Tự chọn Gần, Giữa hay Xa; bóng cá thật bơi tới phao.'],
-      ['v13/icons/thuy-quai', 'Sáu thủy quái', 'Mỗi nơi một con, trận dài có cúp và con con nuôi trong bể.'],
-      ['v13/icons/ngoai-hinh', 'Khách ghé cầu', 'Mỗi ngày một người ghé với quà, đơn nhỏ và manh mối.'],
-      ['palette', 'Ngoại hình', 'Áo, mũ, đồ cho Mochi và phao mới trong Shop.'],
-      ['nav-tank', 'Bể tự tay', 'Kéo trang trí, gõ tên cá, rắc thức ăn và ngắm toàn màn hình.']
+      ['nav-fish', 'Cá bơi xuyên hồ', 'Cá vào từ ngoài mép, bơi qua cả màn hình rồi đi; đàn nhỏ, con lớn lẻ, đủ tầng nước.'],
+      ['v13/icons/o-ca', 'Một vài con quanh quẩn', 'Có con lững lờ quanh rong đá một hồi, quay qua quay lại rồi mới bơi khỏi hồ.'],
+      ['v13/icons/thuy-quai', 'Thủy quái có mặt thật', 'Đúng nơi, đúng giờ, đúng trời là thấy nó bơi tầng sâu — biết ngay hôm nay có quái hay không.'],
+      ['v13/icons/moc-chuan', 'Cắn vẫn nhờ may mắn', 'Đúng vùng nước mới có cơ hội; trúng thì chính nó quay lại đớp phao, cá nhỏ tản hết.'],
+      ['nav-tank', 'Mọi thứ khác nguyên vẹn', 'Ba vùng nước, ổ cá, khách ghé cầu, bể tự tay và save cũ giữ nguyên.']
     ];
     rows.forEach(function (it, i) {
       var y = 338 + i * 144;
@@ -4383,7 +4789,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v13', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v14', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -4472,6 +4878,7 @@ function photoMoment(m) {
   m.moment = {
     t:T, at:Date.now(), env:Object.assign({}, env()), loc:S.loc,
     ambient:ambient.map(function (a) { return Object.assign({}, a); }),
+    pondMonster:pondMonsterView(pond),
     corner:S.corner.slice(), rodColor:L.rodOf(S).color,
     catHappy:T < catHappyUntil, happy:T < charHappyUntil,
     seasonName:se ? se.name : '', level:S.level, title:L.titleOf(S),
@@ -4509,7 +4916,7 @@ function drawPhotoImage(m, mom, x, y) {
     A.drawScene(c, { x:0, y:HUD_H, w:W, h:824, loc:L.LOCATIONS[mom.loc],
       env:mom.env, t:mom.t, corner:mom.corner, rodColor:mom.rodColor,
       pose:mom.happy ? 'happy' : 'idle', phase:'idle', anim:null, catState:null,
-      castU:0, phaseT:0, bend:0.12, ambient:mom.ambient,
+      castU:0, phaseT:0, bend:0.12, ambient:mom.ambient, pondMonster:mom.pondMonster,
       catHappy:mom.catHappy, bobber:null, fightFish:null });
     drawSeasonLayer(mom.env, mom.t);
     c.restore();
@@ -7053,7 +7460,7 @@ function drawModal() {
        ['v8/icons/exhibition','Bể cá + chế độ ảnh', 'Triển lãm chấm bể mỗi tuần, cá con có gen và tính cách. Nút máy ảnh ở cảnh câu và bể để tải PNG.']],
       [['v13/icons/o-ca','Ba vùng nước + ổ cá', 'Gần bờ cắn nhanh, nước xa cá to và hiếm hơn. Phao rơi vào vòng bọt thì ổ cá giúp cắn nhanh, chỉ vài lượt.'],
        ['v13/icons/moc-chuan','Bóng cá + móc chuẩn', 'Bóng dưới nước là con thật đang tới phao. Giật đúng khoảnh khắc để móc chuẩn và giữ chuỗi bắt sạch.'],
-       ['v13/icons/thuy-quai','Sáu thủy quái', 'Mỗi nơi một con, chỉ ra đúng vùng, giờ và trời. Xem điều kiện trong Sổ Cá; trận dài, giữ dây đừng căng.'],
+       ['v13/icons/thuy-quai','Sáu thủy quái', 'Đúng nơi, giờ và trời là thấy nó bơi tầng sâu. Quăng đúng vùng của nó mới có cơ hội cắn; điều kiện ở Sổ Cá.'],
        ['v13/icons/ngoai-hinh','Khách ghé cầu + ngoại hình', 'Mỗi ngày một người ghé một bờ nước với quà, đơn nhỏ và manh mối. Shop có áo, mũ, đồ Mochi và phao.'],
        ['nav-tank','Bể tự tay', 'Kéo trang trí và cúp, tự gõ tên cá, chạm mặt nước rắc thức ăn, ngắm bể toàn màn hình. Thủy quái con nuôi được.']]
     ];
@@ -7464,12 +7871,7 @@ function frame(nowMs) {
   watchCoins(dt);
   if (!SHOT) updateFishing(dt);   /* ?shot= đóng băng phase để chụp đúng trạng thái */
   if (!SHOT || window.__ccLive) updateFightAnim(dt);
-  if (!frozenShot || window.__ccLive) ambient.forEach(function (a) {
-    a.x += a.dir * a.speed * dt;
-    a.y = a.baseY + Math.sin(T * 0.9 + a.phase) * 20;
-    if (a.x > W - 60) a.dir = -1;
-    if (a.x < 60) a.dir = 1;
-  });
+  if (!frozenShot || window.__ccLive) updatePond(dt);   /* v14 hồ sống, dt đã kẹp 0,05s */
   c.setTransform(1, 0, 0, 1, 0, 0);   /* backing 720x1280: vẽ 1:1, không thu phóng thập phân */
   c.imageSmoothingEnabled = false;   /* v6: mọi sprite/nền/texture nearest-neighbor */
   buttons = []; textLog = []; guideTop = null;
@@ -7820,7 +8222,7 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled, pressed:!!b.pressed }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v13', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v14', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
@@ -7895,6 +8297,16 @@ window.__game = {
       for (var i = 0; i < 36; i++) stepFightAnimator(FA, fightCtx(), 1 / 60); },
     setAmbient:function () { ambientLoc = -1; ensureAmbient(); },
     clearToasts:function () { toasts = []; floaters = []; particles = []; } },
+  /* móc test v14: đúng hệ hồ sống app chạy, mô phỏng được nhiều hồ
+     độc lập trong một trang (make/step thuần theo trạng thái + ctx) */
+  v14: { pond:function () { return pond; }, makePond:makePond, stepPond:stepPond,
+    fishViews:pondFishViews, monsterView:pondMonsterView,
+    startApproach:startMonsterApproach, startLeave:startMonsterLeave,
+    mouth:pondMonsterMouth, updatePond:updatePond,
+    resetPond:function (rng) { pond = makePond(S.loc, rng || Math.random,
+        { env: env(), hotspotX: currentHotspot ? castX(currentHotspot.x) : null });
+      ambientLoc = S.loc; ambient = pondFishViews(pond); return pond; },
+    ambient:function () { return ambient; }, waterY:WATER_Y },
   dot11: { marketTagText:marketTagText, drawMarketModal:drawMarketModal },
   dot13: { open:openVillage, village:cachedVillage, drop:dropVillageCache,
     action:villageAction },

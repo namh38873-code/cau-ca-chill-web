@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=13' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=14' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -904,6 +904,15 @@ function drawBobberSprite(c, v, waterY) {
     ripple(c, b2.x, waterY + 9, 12 + ph * (b2.bite ? 68 : 42), (1 - ph) * 0.85);
     ripple(c, b2.x, waterY + 12, 8 + ph * (b2.bite ? 50 : 30), (1 - ph) * 0.4, '#9fe2f2');
   }
+  /* V14: dây chìm + mồi thật dưới phao (đúng độ sâu bóng cá/thủy quái
+     tới cắn), hết cảnh cá cắn vào khoảng không dưới phao. */
+  if (b2.ripple && !v.fightFish) {
+    line(c, b2.x, Math.max(b2.y + 12, waterY + 8), b2.x, waterY + 54,
+         'rgba(230,245,250,.55)', 2);
+    px(c, b2.x - 3, waterY + 52, 6, '#d8c9a8');
+    px(c, b2.x - 5, waterY + 58, 10, '#b9782c');
+    px(c, b2.x + 3, waterY + 62, 4, '#8a5a35');
+  }
   var tilt = v.fightFish ? Math.sin(t * 9) * 0.12 + (v.fightFish.struggling ? 0.2 : 0.05)
                          : Math.sin(t * 3) * 0.08;
   drawImg(c, 'v13/floats/' + (v.bobberId || COSMETICS_NOW.bobber || 'phao-go'), b2.x, b2.y - 4, 46, 54, { rot: tilt });
@@ -1134,6 +1143,31 @@ function skyBirds(c, v, waterY) {
     px(c, bx - 2, by, 6, col);
   }
 }
+/* V14 thủy quái sống trong hồ: sprite v13 nguyên bản, tầng sâu phủ
+   thêm bóng tối của chính nó (sâu thì tối hơn, ngoi lên cắn thì rõ
+   dần), bọt ở đầu và vòng sóng mặt nước khi đã lên nông. Bơi rảnh vẽ
+   SAU cá nền (nó ở tầng sâu), đang tới phao/cắn vẽ trước cá nền. */
+function drawPondMonster(c, v, waterY) {
+  var m = v.pondMonster; if (!m) return;
+  var t = v.t, i;
+  drawMonster(c, m.id, m.x, m.y, m.size, m.dir, t,
+    { frameMs: m.mode === 'approach' ? 150 : 210, rot: m.rot || 0 });
+  c.save(); c.globalAlpha = m.dark === undefined ? 0.3 : m.dark;
+  drawMonster(c, m.id, m.x, m.y, m.size, m.dir, t,
+    { frameMs: m.mode === 'approach' ? 150 : 210, rot: m.rot || 0,
+      silhouette: true, noShadow: true });
+  c.restore();
+  for (i = 0; i < 7; i++) {
+    var rise = (t * (30 + hash(i) * 22) + i * 27) % 96;
+    bubble(c, m.x + m.dir * m.size * 0.40 + Math.sin(t * 2.4 + i * 2) * 9 + (hash(i * 7) - 0.5) * 34,
+           m.y - 14 - rise, 3 + hash(i * 3) * 5);
+  }
+  if (m.y < 730) for (i = 0; i < 3; i++) {
+    var mp = (t * (m.mode === 'bite' ? 1.5 : 0.7) + i / 3) % 1;
+    ripple(c, m.x + m.dir * m.size * 0.34, waterY + 10,
+           34 + mp * (m.mode === 'bite' ? 130 : 92), (1 - mp) * 0.85);
+  }
+}
 function drawScene(c, v) {
   var X = v.x, Y = v.y, W = v.w, H = v.h, loc = v.loc, env = v.env, t = v.t, i;
   var waterY = snap(Y + H * 214 / 412);                     /* mặt nước y native 214/412 */
@@ -1168,10 +1202,12 @@ function drawScene(c, v) {
       c.restore();
     }
   }
+  if (v.pondMonster && v.pondMonster.deep) drawPondMonster(c, v, waterY);
   if (v.ambient) v.ambient.forEach(function (a) {
     drawFish(c, a.sp, '', a.x, a.y, a.size, a.dir, t,
       { phase: a.phase, frameMs: 170, alpha: env.night && loc.kind !== 'moon' ? 0.88 : 1 });
   });
+  if (v.pondMonster && !v.pondMonster.deep) drawPondMonster(c, v, waterY);
   for (i = 0; i < 18; i++) {                          /* bọt pixel */
     var speed = 20 + hash(i * 3) * 34;
     bubble(c, X + hash(i * 17) * W + Math.sin(t * 2 + i) * 7,

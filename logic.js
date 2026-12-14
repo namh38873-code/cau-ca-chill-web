@@ -4319,6 +4319,19 @@ function monsterConditionParts(m, locIndex, env, zoneId) {
     label: EVENT_INFO[m.need.event].name, ok: env.event === m.need.event });
   return parts;
 }
+/* V14 — thủy quái CÓ MẶT trong hồ hay không: đúng nơi + giờ/sự kiện +
+   thời tiết, CHƯA tính vùng nước (vùng chỉ quyết định tỉ lệ cắn ở
+   monsterChance). Đúng là chắc chắn có mặt để app vẽ nó bơi tầng sâu,
+   không tung thêm phần trăm xuất hiện nào; sai một điều kiện trả null.
+   Dùng đúng monsterConditionParts của v13 (trừ phần vùng) nên điều kiện
+   nhìn thấy và điều kiện cắn không bao giờ lệch nhau. */
+function monsterPresent(locIndex, env) {
+  var m = MONSTERS.filter(function (x) { return x.loc === locIndex; })[0] || null;
+  if (!m) return null;
+  var parts = monsterConditionParts(m, locIndex, env, m.zone)
+    .filter(function (p) { return p.id !== 'zone'; });
+  return parts.every(function (p) { return p.ok; }) ? m : null;
+}
 /* Tỉ lệ thủy quái của đúng một lượt câu tay. Trả cả phần cộng để UI/test
    nói số thật; sai điều kiện thì chance đúng 0. */
 function monsterChance(s, locIndex, env, zoneId, opts) {
@@ -5246,6 +5259,7 @@ return {
   v13of:v13of, zoneOf:zoneOf, zoneForX:zoneForX, zoneForPower:zoneForPower,
   fightPatternOf:fightPatternOf, hookQuality:hookQuality, isDaytime:isDaytime,
   monsterChance:monsterChance, monsterConditionParts:monsterConditionParts,
+  monsterPresent:monsterPresent,
   peekHotspot:peekHotspot, ensureHotspot:ensureHotspot,
   isHotspotHit:isHotspotHit, hotspotInfo:hotspotInfo,
   shadowOf:shadowOf, prepareCast:prepareCast, commitCastBite:commitCastBite,
