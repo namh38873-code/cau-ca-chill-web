@@ -13,7 +13,7 @@
    (pxFrame/dither/bands/sparkle/drawSceneThumb/icon 'v8/...'). */
 (function () {
 var ACTORS = {"char":{"idle":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"wait":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"standUp":{"fps":5.56,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.16},{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.2}]},"sitDown":{"fps":4.84,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.14},{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.18},{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.3}]},"cast":{"fps":5.0,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.12},{"file":"char-cast-back.png","src":"assets-v11/actors/char-cast-back.png","anchor":[0.4773,0.974],"grip":[0.7518,0.3756],"reel":[0.7704,0.4602],"rod_dir":[-0.545,-0.838],"rod_behind":true,"duration_s":0.3},{"file":"char-cast-swing.png","src":"assets-v11/actors/char-cast-swing.png","anchor":[0.4773,0.974],"grip":[0.7443,0.4442],"reel":[0.7345,0.5334],"rod_dir":[0.287,-0.958],"rod_behind":false,"duration_s":0.1},{"file":"char-cast-release.png","src":"assets-v11/actors/char-cast-release.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6208],"reel":[0.7104,0.6866],"rod_dir":[0.935,-0.355],"rod_behind":false,"duration_s":0.28}]},"hook":{"fps":5.45,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.1},{"file":"char-hook.png","src":"assets-v11/actors/char-hook.png","anchor":[0.4773,0.974],"grip":[0.7393,0.481],"reel":[0.7207,0.5657],"rod_dir":[0.545,-0.838],"rod_behind":false,"duration_s":0.25},{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.2}]},"pullLight":{"fps":2.22,"loop":true,"frames":[{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45},{"file":"char-pull-light-2.png","src":"assets-v11/actors/char-pull-light-2.png","anchor":[0.4773,0.974],"grip":[0.7498,0.4784],"reel":[0.7277,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45}]},"pullHard":{"fps":3.33,"loop":true,"frames":[{"file":"char-pull-hard-1.png","src":"assets-v11/actors/char-pull-hard-1.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6027],"reel":[0.7219,0.6858],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3},{"file":"char-pull-hard-2.png","src":"assets-v11/actors/char-pull-hard-2.png","anchor":[0.4773,0.974],"grip":[0.7355,0.6066],"reel":[0.7151,0.6897],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3}]},"balance":{"fps":2.5,"loop":true,"frames":[{"file":"char-balance-1.png","src":"assets-v11/actors/char-balance-1.png","anchor":[0.4773,0.974],"grip":[0.7227,0.6584],"reel":[0.6948,0.7327],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4},{"file":"char-balance-2.png","src":"assets-v11/actors/char-balance-2.png","anchor":[0.4773,0.974],"grip":[0.7193,0.6545],"reel":[0.6914,0.7288],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4}]},"yanked":{"fps":4.0,"loop":true,"frames":[{"file":"char-yanked-1.png","src":"assets-v11/actors/char-yanked-1.png","anchor":[0.4773,0.974],"grip":[0.8261,0.6364],"reel":[0.7935,0.6995],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25},{"file":"char-yanked-2.png","src":"assets-v11/actors/char-yanked-2.png","anchor":[0.4773,0.974],"grip":[0.833,0.6403],"reel":[0.8003,0.7034],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25}]},"danger":{"fps":5.56,"loop":true,"frames":[{"file":"char-danger-1.png","src":"assets-v11/actors/char-danger-1.png","anchor":[0.4773,0.974],"grip":[0.6286,0.706],"reel":[0.6058,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18},{"file":"char-danger-2.png","src":"assets-v11/actors/char-danger-2.png","anchor":[0.4773,0.974],"grip":[0.632,0.706],"reel":[0.6092,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18}]},"win":{"fps":2.5,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-2.png","src":"assets-v11/actors/char-win-2.png","anchor":[0.4773,0.974],"grip":[0.7714,0.239],"reel":[0.7538,0.3243],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.5}]},"happy":{"fps":1.67,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.6}]},"snapped":{"fps":2.0,"loop":false,"frames":[{"file":"char-snapped.png","src":"assets-v11/actors/char-snapped.png","anchor":[0.4773,0.974],"grip":[0.7427,0.4242],"reel":[0.7301,0.5123],"rod_dir":[0.371,-0.928],"rod_behind":false,"duration_s":0.3},{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.7}]},"escaped":{"fps":1.25,"loop":false,"frames":[{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.8}]}},"cat":{"idle":{"fps":5,"loop":true,"frames":[{"file":"cat-idle-1.png","anchor":[0.5,0.9474]},{"file":"cat-idle-2.png","anchor":[0.5,0.9474]},{"file":"cat-idle-3.png","anchor":[0.5,0.9474]},{"file":"cat-idle-4.png","anchor":[0.5,0.9474]}]},"watch":{"fps":8,"loop":true,"frames":[{"file":"cat-watch-1.png","anchor":[0.6042,0.9474]},{"file":"cat-watch-2.png","anchor":[0.5,0.9474]},{"file":"cat-watch-3.png","anchor":[0.5,0.9474]},{"file":"cat-watch-4.png","anchor":[0.5208,0.9474]}]},"startled":{"fps":8,"loop":false,"frames":[{"file":"cat-startled-1.png","anchor":[0.5,0.9474]},{"file":"cat-startled-2.png","anchor":[0.5,0.9474]},{"file":"cat-startled-3.png","anchor":[0.4792,0.9474]}]},"happy":{"fps":8,"loop":true,"frames":[{"file":"cat-happy-1.png","anchor":[0.5,0.9474]},{"file":"cat-happy-2.png","anchor":[0.5,0.9474]},{"file":"cat-happy-3.png","anchor":[0.5,0.9474]},{"file":"cat-happy-4.png","anchor":[0.5,0.9474]}]}}};
-var FISH_META = {"ao0":[153,112,[[0.0327,0.5303],[0.0327,0.5079],[0.0327,0.4856]]],"ao1":[152,128,[[0.0329,0.5357],[0.0329,0.5162],[0.0329,0.4966]]],"ao2":[164,112,[[0.0732,0.536],[0.0732,0.5137],[0.0732,0.4914]]],"ao3":[158,112,[[0.0316,0.5361],[0.0316,0.5138],[0.0316,0.4915]]],"ao4":[160,102,[[0.0312,0.5365],[0.0312,0.512],[0.0312,0.4874]]],"ao5":[177,89,[[0.0282,0.5442],[0.0282,0.5161],[0.0282,0.488]]],"ao6":[185,84,[[0.1622,0.5435],[0.1622,0.5137],[0.1622,0.484]]],"ao7":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"ao8":[165,112,[[0.0727,0.5361],[0.0727,0.5138],[0.0727,0.4915]]],"ao9":[180,89,[[0.0278,0.5444],[0.0278,0.5163],[0.0278,0.4882]]],"ao10":[170,114,[[0.0765,0.5358],[0.0765,0.5139],[0.0765,0.492]]],"ao11":[212,128,[[0.1604,0.5401],[0.1604,0.5205],[0.1604,0.501]]],"suoi0":[152,96,[[0.0329,0.5368],[0.0329,0.5108],[0.0329,0.4847]]],"suoi1":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"suoi2":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"suoi3":[155,100,[[0.0323,0.5366],[0.0323,0.5116],[0.0323,0.4866]]],"suoi4":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"suoi5":[156,96,[[0.0321,0.5393],[0.0321,0.5133],[0.0321,0.4872]]],"suoi6":[190,74,[[0.0579,0.5801],[0.0579,0.5262],[0.0579,0.4723]]],"suoi7":[153,110,[[0.0327,0.5348],[0.0327,0.5121],[0.0327,0.4894]]],"suoi8":[158,98,[[0.0316,0.5389],[0.0316,0.5134],[0.0316,0.4879]]],"suoi9":[154,108,[[0.0325,0.5361],[0.0325,0.513],[0.0325,0.4899]]],"suoi10":[162,109,[[0.0309,0.5384],[0.0309,0.5155],[0.0309,0.4925]]],"suoi11":[186,108,[[0.0484,0.543],[0.0484,0.5199],[0.0484,0.4967]]],"hosen0":[146,142,[[0.0342,0.477],[0.0342,0.4593],[0.0342,0.4417]]],"hosen1":[154,104,[[0.0325,0.535],[0.0325,0.511],[0.0325,0.4869]]],"hosen2":[155,126,[[0.0323,0.5287],[0.0323,0.5089],[0.0323,0.4891]]],"hosen3":[171,91,[[0.0292,0.3753],[0.0292,0.3478],[0.0292,0.3204]]],"hosen4":[156,128,[[0.0321,0.5355],[0.0321,0.5159],[0.0321,0.4964]]],"hosen5":[156,103,[[0.0321,0.536],[0.0321,0.5118],[0.0321,0.4875]]],"hosen6":[171,116,[[0.0702,0.5418],[0.0702,0.5203],[0.0702,0.4987]]],"hosen7":[154,105,[[0.0325,0.5271],[0.0325,0.5033],[0.0325,0.4795]]],"hosen8":[160,105,[[0.0312,0.5388],[0.0312,0.515],[0.0312,0.4912]]],"hosen9":[171,109,[[0.0292,0.5384],[0.0292,0.5155],[0.0292,0.4925]]],"hosen10":[179,118,[[0.0782,0.5416],[0.0782,0.5204],[0.0782,0.4992]]],"hosen11":[185,114,[[0.027,0.5338],[0.027,0.5119],[0.027,0.49]]],"song0":[173,100,[[0.0867,0.5364],[0.0867,0.5114],[0.0867,0.4864]]],"song1":[175,102,[[0.1086,0.5363],[0.1086,0.5118],[0.1086,0.4873]]],"song2":[175,100,[[0.0857,0.5366],[0.0857,0.5116],[0.0857,0.4866]]],"song3":[175,96,[[0.1486,0.537],[0.1486,0.511],[0.1486,0.4849]]],"song4":[187,98,[[0.1604,0.5368],[0.1604,0.5113],[0.1604,0.4858]]],"song5":[184,72,[[0.0272,0.5507],[0.0272,0.5159],[0.0272,0.4812]]],"song6":[160,118,[[0.0312,0.5353],[0.0312,0.5142],[0.0312,0.493]]],"song7":[225,75,[[0.16,0.5755],[0.16,0.5223],[0.16,0.4691]]],"song8":[169,124,[[0.0296,0.5351],[0.0296,0.515],[0.0296,0.4948]]],"song9":[201,63,[[0.0249,0.5858],[0.0249,0.5225],[0.0249,0.4592]]],"song10":[198,112,[[0.0859,0.5361],[0.0859,0.5138],[0.0859,0.4915]]],"song11":[234,123,[[0.1453,0.5455],[0.1453,0.5252],[0.1453,0.5048]]],"bien0":[155,98,[[0.0323,0.5368],[0.0323,0.5113],[0.0323,0.4858]]],"bien1":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"bien2":[174,118,[[0.0287,0.532],[0.0287,0.5108],[0.0287,0.4896]]],"bien3":[159,108,[[0.0314,0.539],[0.0314,0.5158],[0.0314,0.4927]]],"bien4":[160,101,[[0.0312,0.5362],[0.0312,0.5114],[0.0312,0.4866]]],"bien5":[153,129,[[0.0327,0.5298],[0.0327,0.5104],[0.0327,0.491]]],"bien6":[185,134,[[0.027,0.5308],[0.027,0.5121],[0.027,0.4934]]],"bien7":[152,101,[[0.0329,0.5362],[0.0329,0.5114],[0.0329,0.4867]]],"bien8":[147,132,[[0.034,0.5132],[0.034,0.4943],[0.034,0.4754]]],"bien9":[186,107,[[0.2043,0.5622],[0.2043,0.5388],[0.2043,0.5154]]],"bien10":[225,120,[[0.2444,0.532],[0.2444,0.5112],[0.2444,0.4903]]],"bien11":[216,148,[[0.0231,0.5299],[0.0231,0.513],[0.0231,0.4962]]],"trang0":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"trang1":[153,108,[[0.0327,0.535],[0.0327,0.5118],[0.0327,0.4887]]],"trang2":[152,104,[[0.0329,0.5354],[0.0329,0.5113],[0.0329,0.4873]]],"trang3":[169,111,[[0.0296,0.5382],[0.0296,0.5156],[0.0296,0.4931]]],"trang4":[155,100,[[0.0323,0.5368],[0.0323,0.5118],[0.0323,0.4868]]],"trang5":[162,112,[[0.0309,0.5424],[0.0309,0.5201],[0.0309,0.4978]]],"trang6":[162,132,[[0.0309,0.5398],[0.0309,0.5209],[0.0309,0.502]]],"trang7":[152,94,[[0.0329,0.542],[0.0329,0.5154],[0.0329,0.4888]]],"trang8":[158,110,[[0.0316,0.5358],[0.0316,0.5131],[0.0316,0.4904]]],"trang9":[174,110,[[0.0287,0.5428],[0.0287,0.5201],[0.0287,0.4973]]],"trang10":[173,109,[[0.0289,0.5383],[0.0289,0.5154],[0.0289,0.4925]]],"trang11":[202,116,[[0.0594,0.5419],[0.0594,0.5203],[0.0594,0.4988]]]};   /* id: [cellW, cellH, mouthFrames[3][x,y]] — đầu sang trái */
+var FISH_META = {"ao0":[153,112,[[0.0327,0.5303],[0.0327,0.5079],[0.0327,0.4856]]],"ao1":[152,128,[[0.0329,0.5357],[0.0329,0.5162],[0.0329,0.4966]]],"ao2":[164,112,[[0.0732,0.536],[0.0732,0.5137],[0.0732,0.4914]]],"ao3":[158,112,[[0.0316,0.5361],[0.0316,0.5138],[0.0316,0.4915]]],"ao4":[160,102,[[0.0312,0.5365],[0.0312,0.512],[0.0312,0.4874]]],"ao5":[177,89,[[0.0282,0.5442],[0.0282,0.5161],[0.0282,0.488]]],"ao6":[185,84,[[0.1622,0.5435],[0.1622,0.5137],[0.1622,0.484]]],"ao7":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"ao8":[165,112,[[0.0727,0.5361],[0.0727,0.5138],[0.0727,0.4915]]],"ao9":[180,89,[[0.0278,0.5444],[0.0278,0.5163],[0.0278,0.4882]]],"ao10":[170,114,[[0.0765,0.5358],[0.0765,0.5139],[0.0765,0.492]]],"ao11":[212,128,[[0.1604,0.5401],[0.1604,0.5205],[0.1604,0.501]]],"suoi0":[152,96,[[0.0329,0.5368],[0.0329,0.5108],[0.0329,0.4847]]],"suoi1":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"suoi2":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"suoi3":[155,100,[[0.0323,0.5366],[0.0323,0.5116],[0.0323,0.4866]]],"suoi4":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"suoi5":[156,96,[[0.0321,0.5393],[0.0321,0.5133],[0.0321,0.4872]]],"suoi6":[190,74,[[0.0579,0.5801],[0.0579,0.5262],[0.0579,0.4723]]],"suoi7":[153,110,[[0.0327,0.5348],[0.0327,0.5121],[0.0327,0.4894]]],"suoi8":[158,98,[[0.0316,0.5389],[0.0316,0.5134],[0.0316,0.4879]]],"suoi9":[154,108,[[0.0325,0.5361],[0.0325,0.513],[0.0325,0.4899]]],"suoi10":[162,109,[[0.0309,0.5384],[0.0309,0.5155],[0.0309,0.4925]]],"suoi11":[186,108,[[0.0484,0.543],[0.0484,0.5199],[0.0484,0.4967]]],"hosen0":[146,142,[[0.0342,0.477],[0.0342,0.4593],[0.0342,0.4417]]],"hosen1":[154,104,[[0.0325,0.535],[0.0325,0.511],[0.0325,0.4869]]],"hosen2":[155,126,[[0.0323,0.5287],[0.0323,0.5089],[0.0323,0.4891]]],"hosen3":[171,91,[[0.0292,0.3753],[0.0292,0.3478],[0.0292,0.3204]]],"hosen4":[156,128,[[0.0321,0.5355],[0.0321,0.5159],[0.0321,0.4964]]],"hosen5":[156,103,[[0.0321,0.536],[0.0321,0.5118],[0.0321,0.4875]]],"hosen6":[171,116,[[0.0702,0.5418],[0.0702,0.5203],[0.0702,0.4987]]],"hosen7":[154,105,[[0.0325,0.5271],[0.0325,0.5033],[0.0325,0.4795]]],"hosen8":[160,105,[[0.0312,0.5388],[0.0312,0.515],[0.0312,0.4912]]],"hosen9":[171,109,[[0.0292,0.5384],[0.0292,0.5155],[0.0292,0.4925]]],"hosen10":[179,118,[[0.0782,0.5416],[0.0782,0.5204],[0.0782,0.4992]]],"hosen11":[185,114,[[0.027,0.5338],[0.027,0.5119],[0.027,0.49]]],"song0":[173,100,[[0.0867,0.5364],[0.0867,0.5114],[0.0867,0.4864]]],"song1":[175,102,[[0.1086,0.5363],[0.1086,0.5118],[0.1086,0.4873]]],"song2":[175,100,[[0.0857,0.5366],[0.0857,0.5116],[0.0857,0.4866]]],"song3":[175,96,[[0.1486,0.537],[0.1486,0.511],[0.1486,0.4849]]],"song4":[187,98,[[0.1604,0.5368],[0.1604,0.5113],[0.1604,0.4858]]],"song5":[184,72,[[0.0272,0.5507],[0.0272,0.5159],[0.0272,0.4812]]],"song6":[160,118,[[0.0312,0.5353],[0.0312,0.5142],[0.0312,0.493]]],"song7":[225,75,[[0.16,0.5755],[0.16,0.5223],[0.16,0.4691]]],"song8":[169,124,[[0.0296,0.5351],[0.0296,0.515],[0.0296,0.4948]]],"song9":[201,63,[[0.0249,0.5858],[0.0249,0.5225],[0.0249,0.4592]]],"song10":[198,112,[[0.0859,0.5361],[0.0859,0.5138],[0.0859,0.4915]]],"song11":[234,123,[[0.1453,0.5455],[0.1453,0.5252],[0.1453,0.5048]]],"bien0":[155,98,[[0.0323,0.5368],[0.0323,0.5113],[0.0323,0.4858]]],"bien1":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"bien2":[174,118,[[0.0287,0.532],[0.0287,0.5108],[0.0287,0.4896]]],"bien3":[159,108,[[0.0314,0.539],[0.0314,0.5158],[0.0314,0.4927]]],"bien4":[160,101,[[0.0312,0.5362],[0.0312,0.5114],[0.0312,0.4866]]],"bien5":[153,129,[[0.0327,0.5298],[0.0327,0.5104],[0.0327,0.491]]],"bien6":[185,134,[[0.027,0.5308],[0.027,0.5121],[0.027,0.4934]]],"bien7":[152,101,[[0.0329,0.5362],[0.0329,0.5114],[0.0329,0.4867]]],"bien8":[147,132,[[0.034,0.5132],[0.034,0.4943],[0.034,0.4754]]],"bien9":[186,107,[[0.2043,0.5622],[0.2043,0.5388],[0.2043,0.5154]]],"bien10":[225,120,[[0.2444,0.532],[0.2444,0.5112],[0.2444,0.4903]]],"bien11":[216,148,[[0.0231,0.5299],[0.0231,0.513],[0.0231,0.4962]]],"trang0":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"trang1":[153,108,[[0.0327,0.535],[0.0327,0.5118],[0.0327,0.4887]]],"trang2":[152,104,[[0.0329,0.5354],[0.0329,0.5113],[0.0329,0.4873]]],"trang3":[169,111,[[0.0296,0.5382],[0.0296,0.5156],[0.0296,0.4931]]],"trang4":[155,100,[[0.0323,0.5368],[0.0323,0.5118],[0.0323,0.4868]]],"trang5":[162,112,[[0.0309,0.5424],[0.0309,0.5201],[0.0309,0.4978]]],"trang6":[162,132,[[0.0309,0.5398],[0.0309,0.5209],[0.0309,0.502]]],"trang7":[152,94,[[0.0329,0.542],[0.0329,0.5154],[0.0329,0.4888]]],"trang8":[158,110,[[0.0316,0.5358],[0.0316,0.5131],[0.0316,0.4904]]],"trang9":[174,110,[[0.0287,0.5428],[0.0287,0.5201],[0.0287,0.4973]]],"trang10":[173,109,[[0.0289,0.5383],[0.0289,0.5154],[0.0289,0.4925]]],"trang11":[202,116,[[0.0594,0.5419],[0.0594,0.5203],[0.0594,0.4988]]],"hang0":[152,80,[[0.0329,0.5436],[0.0329,0.5124],[0.0329,0.4811]]],"hang1":[153,104,[[0.0327,0.5349],[0.0327,0.5108],[0.0327,0.4868]]],"hang2":[193,75,[[0.0674,0.5729],[0.0674,0.5197],[0.0674,0.4666]]],"hang3":[159,128,[[0.0314,0.5405],[0.0314,0.521],[0.0314,0.5015]]],"hang4":[156,102,[[0.0321,0.5364],[0.0321,0.5119],[0.0321,0.4874]]],"hang5":[186,102,[[0.2043,0.5595],[0.2043,0.535],[0.2043,0.5105]]],"hang6":[190,84,[[0.1947,0.5433],[0.1947,0.5135],[0.1947,0.4837]]],"hang7":[148,138,[[0.0338,0.5625],[0.0338,0.5444],[0.0338,0.5263]]],"hang8":[157,116,[[0.0318,0.5343],[0.0318,0.5127],[0.0318,0.4912]]],"hang9":[179,71,[[0.0279,0.5567],[0.0279,0.5215],[0.0279,0.4862]]],"hang10":[166,124,[[0.0301,0.535],[0.0301,0.5149],[0.0301,0.4947]]],"hang11":[194,116,[[0.0258,0.5418],[0.0258,0.5202],[0.0258,0.4987]]]};   /* id: [cellW, cellH, mouthFrames[3][x,y]] — đầu sang trái */
 function snap(v) { return Math.round(v / 2) * 2; }
 function even(v, min) { return Math.max(min || 2, snap(v)); }
 function alphaStep(a) { return clamp(Math.round(a * 4) / 4, 0, 1); }  /* nhấp nháy theo bậc palette, không mờ liên tục */
@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=15' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=16' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -236,6 +236,7 @@ function resolve(name) {
   if (/\.png$/.test(name)) return name;
   if (name.indexOf('v8/') === 0) return 'assets-v8/' + name.slice(3) + '.png';   /* icon tính năng mới */
   if (name.indexOf('v13/') === 0) return 'assets-v13/' + name.slice(4) + '.png'; /* thủy quái/NPC/ngoại hình */
+  if (name.indexOf('v16/') === 0) return 'assets-v16/' + name.slice(4) + '.png'; /* Hang Nước Ngầm */
   if (name.indexOf('icons/') === 0) return 'ui/' + name + '.png';
   if (name.indexOf('items/') === 0) {
     var it = name.slice(6);
@@ -247,7 +248,12 @@ function resolve(name) {
   return name + '.png';
 }
 function v6img(name) { return imgOf(resolve(name)); }
-function asset(id) { return imgOf('env/bg-' + id + '.png'); }
+function asset(id) { return imgOf(id === 'hang' ? 'assets-v16/env/bg-hang.png' : 'env/bg-' + id + '.png'); }
+/* v16: một chỗ duy nhất biết món nào nằm ở assets-v16, app không rải điều kiện hang */
+function locBadge(id) { return id === 'hang' ? 'v16/icons/hang' : 'v8/badges/set-' + id; }
+function cupArt(id) { return id === 'mach-long' ? 'v16/cups/mach-long-cup' : 'v13/cups/' + id + '-cup'; }
+function rodArt(id) { return id === 'mach' ? 'v16/items/rod-mach' : 'items/rod-' + id; }
+function baitArt(id) { return id === 'dom' ? 'v16/items/bait-dom' : 'items/bait-' + id; }
 
 /* ---------------- Pipeline sprite pixel 100% (v8) ----------------
    Buffer native = 1/2 cỡ đích. Thu nhỏ cá 160->84 native, icon 42->17,
@@ -438,9 +444,10 @@ function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
   opts = opts || {};
   if (!sp) return null;
   if (sp.monsterArt || MONSTER_META[sp.id]) return drawMonster(c, sp.monsterArt || sp.id, x, y, size, dir, t, opts);
-  var file = 'fish/' + sp.id + (variant === 'vang' ? '-golden' : variant === 'cauvong' ? '-rainbow' : '') + '.png';
+  var base = (sp.loc === 6 ? 'assets-v16/fish/' : 'fish/') + sp.id;
+  var file = base + (variant === 'vang' ? '-golden' : variant === 'cauvong' ? '-rainbow' : '') + '.png';
   var img = imgOf(file);
-  if (!img && variant) img = imgOf('fish/' + sp.id + '.png');   /* variant đang tải lười: tạm bản thường, không prototype */
+  if (!img && variant) img = imgOf(base + '.png');   /* variant đang tải lười: tạm bản thường, không prototype */
   if (!img) return null;
   var frame = opts.still ? 1 : fishFrameIndex(t, opts.phase, opts.frameMs);
   var geo = fishGeometry(sp, x, y, size, dir, opts, frame), L = geo.L, H = geo.H;
@@ -478,13 +485,16 @@ var MONSTER_META = {
  'ong-kinh':[298,157,[[0.0277,0.4153],[0.0277,0.4153],[0.0277,0.4153]]],
  'ong-kinh-con':[173,101,[[0.0608,0.6479],[0.0608,0.6479],[0.0608,0.6479]]],
  'nguyet-long':[278,171,[[0.0519,0.7321],[0.0519,0.7321],[0.0519,0.7321]]],
- 'nguyet-long-con':[182,101,[[0.0407,0.615],[0.0407,0.615],[0.0407,0.615]]] };
+ 'nguyet-long-con':[182,101,[[0.0407,0.615],[0.0407,0.615],[0.0407,0.615]]],
+ 'mach-long':[346,183,[[0.1243,0.5793],[0.1243,0.5657],[0.1243,0.552]]],
+ 'mach-long-con':[218,137,[[0.1193,0.5496],[0.1193,0.5314],[0.1193,0.5131]]] };
 function drawMonster(c, id, x, y, size, dir, t, opts) {
   opts = opts || {}; var m = MONSTER_META[id]; if (!m) return null;
-  var img = imgOf('assets-v13/monsters/' + id + '.png'); if (!img) return null;
+  var img = imgOf((id.indexOf('mach-long') === 0 ? 'assets-v16/monsters/' : 'assets-v13/monsters/') + id + '.png'); if (!img) return null;
   var frame = opts.still ? 1 : fishFrameIndex(t, opts.phase, opts.frameMs || 190);
   var L = size, H = size * m[1] / m[0], maxH = opts.maxH || size * 0.9;
   if (H > maxH) { H = maxH; L = H * m[0] / m[1]; }
+  if (opts.scaleX !== undefined) L *= clamp(opts.scaleX, 0.18, 1);  /* quay đầu quái */
   L = Math.max(4, snap(L)); H = Math.max(4, snap(H));
   var mo = m[2][frame], mx = (dir || 1) > 0 ? 1 - mo[0] : mo[0];
   var lx = (mx - 0.5) * L, ly = (mo[1] - 0.5) * H, rot = quantRot(opts.rot);
@@ -848,7 +858,7 @@ function drawFightFish(c, v) {
   }
   var geo = f.monsterId
     ? drawMonster(c, f.monsterId, f.x, f.y, f.size, f.dir, t,
-        { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 150 : 210, maxH: f.size * 0.72 })
+        { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 150 : 210, maxH: f.size * 0.72, scaleX: f.turnScale || 1 })
     : drawFish(c, f.sp, f.variant, f.x, f.y, f.size, f.dir, t,
         { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 95 : 120,
           maxH: f.size * 0.72, scaleX: f.turnScale || 1,
@@ -924,6 +934,18 @@ function drawBobberSprite(c, v, waterY) {
 function sceneTint(c, v, waterY) {
   /* overlay màu PHẲNG alpha theo dải — pixel nền vẫn cứng, không mờ */
   var X = v.x, Y = v.y, W = v.w, H = v.h, env = v.env, moon = v.loc.kind === 'moon';
+  if (v.loc.kind === 'cave') {
+    /* Trong hang không nắng/trăng: ngày gần nguyên tranh (hốc sáng dịu đã
+       vẽ sẵn), đêm chỉ tối rất nhẹ, mưa ngoài núi thì ám lạnh + nước sâu
+       hơn một nấc. Người/mèo/phao vẽ sau tint nên vẫn rõ. */
+    if (env.night) bands(c, X, Y, W, H, ['rgba(6,18,34,.16)', 'rgba(6,18,34,.10)']);
+    else if (env.dusk) bands(c, X, Y, W, H, ['rgba(20,30,58,.08)', 'rgba(20,30,58,.04)']);
+    if (env.weather === 'mua') {
+      bands(c, X, Y, W, H, ['rgba(24,62,78,.12)', 'rgba(24,62,78,.06)']);
+      bands(c, X, waterY, W, Y + H - waterY, ['rgba(10,70,84,.14)', 'rgba(8,44,62,.18)']);
+    }
+    return;
+  }
   if (env.dusk && !moon) {
     /* hoàng hôn theo bậc palette: tím trên -> hồng -> cam chân trời, nước sâu dần */
     bands(c, X, Y, W, waterY - Y,
@@ -966,7 +988,7 @@ function drawDockAndActors(c, v, waterY) {
   var seated = !standAnim && (v.pose === 'idle' || !v.pose);
   c.save();
   if (v.anim && v.anim.shake) c.translate(snap(v.anim.shake.x), snap(v.anim.shake.y));
-  if (has('cay')) {
+  if (has('cay') && v.loc.kind !== 'cave') {
     drawAnchored(c, 'corner-cay', X + 62, floor + 4, 322 * k, 0.62, 1.0);
     for (i = 0; i < 14; i++) {                        /* cánh hoa ô vuông */
       var pp = (t * 0.10 + hash(i * 7)) % 1;
@@ -975,7 +997,7 @@ function drawDockAndActors(c, v, waterY) {
     }
   }
   if (has('leu')) drawAnchored(c, 'corner-leu', X + 82, floor + 2, 132 * k, 0.5, 1.0);
-  if (has('o')) drawAnchored(c, 'corner-o', X + 236, floor, 318 * k, 0.78, 1.0);
+  if (has('o') && v.loc.kind !== 'cave') drawAnchored(c, 'corner-o', X + 236, floor, 318 * k, 0.78, 1.0);
   var dock = v6img('dock');
   if (dock) {
     c.fillStyle = 'rgba(35,64,76,.30)';              /* phản chiếu cọc: vạch pixel */
@@ -994,10 +1016,10 @@ function drawDockAndActors(c, v, waterY) {
     var lr = drawAnchored(c, 'corner-den', X + 400, floor + 2, 196 * k, 0.12, 1.0);
     if (lr) {
       var lx = lr.x + lr.w * 0.66, ly = lr.y + lr.h * 0.34;
-      var warm = env.night || v.loc.kind === 'moon' ? 0.30 : env.dusk ? 0.20 : 0.10;
+      var warm = env.night || v.loc.kind === 'moon' || v.loc.kind === 'cave' ? 0.30 : env.dusk ? 0.20 : 0.10;
       ditherEllipse(c, lx, ly, 66 * k, 66 * k, 'rgba(255,200,110,' + (warm + 0.25) + ')', 1);
       ditherEllipse(c, lx, ly, 38 * k, 38 * k, 'rgba(255,220,150,' + (warm + 0.30) + ')', 2);
-      if (env.night || v.loc.kind === 'moon') {
+      if (env.night || v.loc.kind === 'moon' || v.loc.kind === 'cave') {
         c.fillStyle = 'rgba(255,190,100,.38)';
         for (i = 0; i < 8; i++) {
           var rw = snap(14 + i * 7 + Math.sin(t * 3 + i * 2) * 8);
@@ -1095,8 +1117,19 @@ function drawDockAndActors(c, v, waterY) {
    tối dần ở đáy — tất cả ô 2px, vẽ TRƯỚC cá nên cá vẫn nổi rõ. */
 function underwaterLight(c, v, waterY) {
   var X = v.x, Y = v.y, W = v.w, H = v.h, env = v.env, t = v.t, i, j;
-  var moon = v.loc.kind === 'moon', depth = Y + H - waterY;
-  if (env.weather !== 'mua' && !env.night) {
+  var moon = v.loc.kind === 'moon', cave = v.loc.kind === 'cave', depth = Y + H - waterY;
+  if (cave) {
+    /* ánh tinh thể ngọc rất nhạt từ hai vách, không tia nắng/caustic vàng */
+    for (i = 0; i < 3; i++) {
+      var crx = X + W * (0.18 + i * 0.34) + Math.sin(t * 0.3 + i * 2.1) * 6;
+      for (j = 0; j < 7; j++)
+        dither(c, crx - j * 6, waterY + 10 + j * depth / 7, 26 - j * 2, depth / 7 + 2,
+               'rgba(89,230,210,.14)', 1);
+    }
+    c.fillStyle = 'rgba(143,240,220,.28)';
+    for (i = 0; i < 16; i++)
+      c.fillRect(snap(X + hash(i * 19) * W), snap(Y + H - 18 - hash(i * 7) * 58), snap(10 + hash(i * 3) * 20), 2);
+  } else if (env.weather !== 'mua' && !env.night) {
     var rayCol = moon ? 'rgba(200,220,255,.30)' : env.dusk ? 'rgba(255,190,120,.24)' : 'rgba(255,244,196,.26)';
     for (i = 0; i < 4; i++) {
       var rx = X + W * (0.34 + i * 0.18) + Math.sin(t * 0.35 + i * 2.1) * 10;
@@ -1104,7 +1137,7 @@ function underwaterLight(c, v, waterY) {
         dither(c, rx - j * 12, waterY + 6 + j * depth / 9, 34 - j * 2, depth / 9 + 2, rayCol, 1);
     }
   }
-  if (!env.night && env.weather !== 'mua') {          /* caustic: vệt sáng gãy khúc gần đáy */
+  if (!cave && !env.night && env.weather !== 'mua') {          /* caustic: vệt sáng gãy khúc gần đáy */
     c.fillStyle = moon ? 'rgba(190,215,255,.35)' : 'rgba(255,240,190,.38)';
     for (i = 0; i < 26; i++) {
       var cx2 = X + ((hash(i * 19) * W + Math.sin(t * 0.9 + i) * 14 + W) % W);
@@ -1125,7 +1158,7 @@ function surfacePolish(c, v, waterY) {
     c.fillRect(snap(fx), snap(waterY) + 2, snap(10 + hash(i * 5) * 30), 2);
     if (i % 2) c.fillRect(snap(fx + 16), snap(waterY) + 8, snap(8 + hash(i) * 18), 2);
   }
-  if (!env.night && !env.dusk && env.weather !== 'mua' && v.loc.kind !== 'moon')
+  if (!env.night && !env.dusk && env.weather !== 'mua' && v.loc.kind !== 'moon' && v.loc.kind !== 'cave')
     for (i = 0; i < 12; i++) {                        /* nắng nhảy trên mặt nước */
       var tw = Math.abs(Math.sin(t * 3.2 + i * 2.4));
       if (tw < 0.45) continue;
@@ -1135,7 +1168,7 @@ function surfacePolish(c, v, waterY) {
 }
 function skyBirds(c, v, waterY) {
   var X = v.x, Y = v.y, W = v.w, t = v.t, i;
-  if (v.env.night || v.env.weather === 'mua' || v.loc.kind === 'moon') return;
+  if (v.env.night || v.env.weather === 'mua' || v.loc.kind === 'moon' || v.loc.kind === 'cave') return;
   for (i = 0; i < 3; i++) {                           /* chim xa: 5 ô pixel, vỗ cánh 2 nhịp */
     var bx = X + (((t * (9 + i * 3) + hash(i * 41) * (W + 160)) % (W + 160)) - 80);
     var by = Y + 44 + i * 30 + Math.sin(t * 0.8 + i * 2.4) * 8;
@@ -1196,7 +1229,7 @@ function drawScene(c, v) {
   }
   underwaterLight(c, v, waterY);
   skyBirds(c, v, waterY);
-  if ((env.night || loc.kind === 'moon') && env.weather !== 'mua') {
+  if (loc.kind !== 'cave' && (env.night || loc.kind === 'moon') && env.weather !== 'mua') {
     for (i = 0; i < 46; i++) {                        /* sao ô vuông */
       c.save(); c.globalAlpha = alphaStep(0.3 + Math.abs(Math.sin(t * 2 + i * 1.7)) * 0.7);
       if (i % 7 === 0) sparkle(c, X + hash(i * 3.1) * W, Y + hash(i * 7.7) * H * 0.34, 7, '#ffffff');
@@ -1207,9 +1240,8 @@ function drawScene(c, v) {
   if (v.pondMonster && v.pondMonster.deep) drawPondMonster(c, v, waterY);
   if (v.ambient) v.ambient.forEach(function (a) {
     drawFish(c, a.sp, '', a.x, a.y, a.size, a.dir, t,
-      { phase: a.phase, frameMs: 170, alpha: env.night && loc.kind !== 'moon' ? 0.88 : 1 });
+      { phase: a.phase, frameMs: 170, alpha: env.night && loc.kind !== 'moon' && loc.kind !== 'cave' ? 0.88 : 1 });
   });
-  if (v.pondMonster && !v.pondMonster.deep) drawPondMonster(c, v, waterY);
   for (i = 0; i < 18; i++) {                          /* bọt pixel */
     var speed = 20 + hash(i * 3) * 34;
     bubble(c, X + hash(i * 17) * W + Math.sin(t * 2 + i) * 7,
@@ -1225,14 +1257,14 @@ function drawScene(c, v) {
     c.restore();
   }
   var reflX = X + W * (loc.kind === 'moon' ? 0.84 : env.night ? 0.84 : 0.80);
-  if (env.night || env.dusk || loc.kind === 'moon') {
+  if (loc.kind !== 'cave' && (env.night || env.dusk || loc.kind === 'moon')) {
     c.fillStyle = env.dusk && loc.kind !== 'moon' ? 'rgba(255,175,95,.50)' : 'rgba(225,235,255,.30)';
     for (i = 0; i < 11; i++) {
       var rw2 = snap(12 + i * 6 + Math.sin(t * 3 + i * 2) * 10);
       c.fillRect(snap(reflX - rw2 / 2 + Math.sin(t * 2.2 + i) * 9), snap(waterY + 14 + i * 16), rw2, 4);
     }
   }
-  if (env.night || loc.kind === 'moon') {
+  if (loc.kind !== 'cave' && (env.night || loc.kind === 'moon')) {
     for (i = 0; i < 20; i++) {                        /* đom đóm ô vuông 2 lớp */
       var fx = X + hash(i * 29) * W + Math.sin(t * 0.8 + i * 3) * 36;
       var fy = waterY - 20 - hash(i * 11) * H * 0.26 + Math.cos(t * 1.1 + i) * 17;
@@ -1241,6 +1273,7 @@ function drawScene(c, v) {
       c.restore();
     }
   }
+  if (v.pondMonster && !v.pondMonster.deep) drawPondMonster(c, v, waterY);
   surfacePolish(c, v, waterY);
   if (v.hotspot) {   /* ổ cá: vòng sóng + bọt thật tại tọa độ logic */
     var hs = v.hotspot;
@@ -1275,7 +1308,33 @@ function drawScene(c, v) {
       sparkle(c, sh3.x + 22, sh3.y - 24, 8, '#ffe08a');
   }
   if (!v.hideActors) drawDockAndActors(c, v, waterY);
-  if (env.weather === 'mua') {
+  if (env.weather === 'mua' && loc.kind === 'cave') {
+    /* Mưa ngoài núi, nước dâng: không mưa xiên trong hang — giọt thấm
+       rơi thẳng từ vài đầu thạch nhũ cố định + vòng sóng đúng chỗ giọt
+       chạm nước, dày hơn khi Mưa Cá (cá quẫy vẫn giữ). */
+    var dripX = [0.14, 0.30, 0.47, 0.63, 0.79, 0.92];
+    dripX.forEach(function (u, di) {
+      var dx = X + W * u, top = Y + H * (0.10 + (di % 3) * 0.045);
+      var n = env.event === 'muaca' ? 3 : 2, k2;
+      for (k2 = 0; k2 < n; k2++) {
+        var ph2 = (t * (0.55 + di * 0.07) + k2 / n + hash(di * 13)) % 1;
+        if (ph2 < 0.82) {
+          var dy2 = top + (waterY - top) * ph2 / 0.82;
+          c.fillStyle = '#bff2e8'; c.fillRect(snap(dx) - 2, snap(dy2), 4, 10);
+          c.fillStyle = '#ffffff'; c.fillRect(snap(dx) - 2, snap(dy2) + 6, 4, 4);
+        } else ripple(c, dx, waterY + 12, 8 + (ph2 - 0.82) / 0.18 * 34, 0.8, '#9fe8dc');
+      }
+      ripple(c, dx, waterY + 12, 14 + ((t * 0.6 + di * 0.23) % 1) * 26, 0.45, '#9fe8dc');
+    });
+    if (env.event === 'muaca') for (i = 0; i < 6; i++) {
+      var jp2 = (t * 0.55 + i * 0.18) % 1;
+      if (jp2 < 0.55 && v.ambient && v.ambient[i]) {
+        var jx2 = X + W * (0.62 + hash(i * 41 + Math.floor(t * 0.55 + i * 0.18)) * 0.32);
+        drawFish(c, v.ambient[i].sp, '', jx2, waterY - Math.sin(jp2 / 0.55 * Math.PI) * 92, 72,
+                 i % 2 ? 1 : -1, t, { rot: (jp2 / 0.55 - 0.5) * 1.4 * (i % 2 ? 1 : -1), phase: i, frameMs: 100 });
+      }
+    }
+  } else if (env.weather === 'mua') {
     for (i = 0; i < 100; i++) {                       /* mưa: vạch pixel xiên cứng */
       var rxx = X + ((hash(i * 31) * (W + 170) + t * 145) % (W + 170)) - 85;
       var ryy = Y + ((hash(i * 13) * H * 0.62 + t * 680) % (H * 0.62));
@@ -1315,7 +1374,10 @@ var TANK_LARGE = {
   nhasan:   { art: 'v8/props/tank-stilt-house', u: 0.83, h: 152, w: 166, slots: [0.20, 0.51, 0.83] },
   neo:      { art: 'v8/props/tank-anchor', u: 0.29, h: 140, w: 146, slots: [0.27, 0.50, 0.81] },
   thung:    { art: 'v8/props/tank-basket-boat', u: 0.61, h: 132, w: 162, slots: [0.21, 0.53, 0.81] },
-  haidang:  { art: 'v8/props/tank-lighthouse', u: 0.87, h: 200, w: 136, slots: [0.16, 0.50, 0.87] }
+  haidang:  { art: 'v8/props/tank-lighthouse', u: 0.87, h: 200, w: 136, slots: [0.16, 0.50, 0.87] },
+  'tinh-the-mach': { art: 'v16/tank/tinh-the-mach', u: 0.18, h: 172, w: 168, slots: [0.18, 0.50, 0.82] },
+  'nam-den': { art: 'v16/tank/nam-den', u: 0.50, h: 152, w: 160, slots: [0.18, 0.50, 0.82] },
+  'thach-nhu': { art: 'v16/tank/thach-nhu', u: 0.82, h: 208, w: 152, slots: [0.18, 0.50, 0.82] }
 };
 function tankLargeLayout(decor, X, W) {
   var ids = [], seen = {};
@@ -1373,11 +1435,15 @@ var TANK_SINGLE = {
   nhasan:{art:'v8/props/tank-stilt-house',h:152,x:0.83,y:0.78},
   neo:{art:'v8/props/tank-anchor',h:140,x:0.29,y:0.79},
   thung:{art:'v8/props/tank-basket-boat',h:132,x:0.61,y:0.80},
-  haidang:{art:'v8/props/tank-lighthouse',h:200,x:0.87,y:0.71} };
+  haidang:{art:'v8/props/tank-lighthouse',h:200,x:0.87,y:0.71},
+  'tinh-the-mach':{art:'v16/tank/tinh-the-mach',h:172,x:0.18,y:0.78},
+  'nam-den':{art:'v16/tank/nam-den',h:152,x:0.50,y:0.80},
+  'thach-nhu':{art:'v16/tank/thach-nhu',h:208,x:0.82,y:0.74} };
 function tankItemDefault(id, i) {
   if (TANK_SINGLE[id]) return TANK_SINGLE[id];
-  if (id.indexOf('cup-') === 0) return { art:'v13/cups/' + id.slice(4) + '-cup',
-    h:96, x:0.16 + (i || 0) * 0.14, y:0.83 };
+  /* 7 cúp: 0,13 + 6*0,123 = 0,868, cúp cuối còn nguyên trong bể */
+  if (id.indexOf('cup-') === 0) return { art:cupArt(id.slice(4)),
+    h:78, x:0.13 + (i || 0) * 0.123, y:0.86 };
   return null;
 }
 function drawTank(c, v) {
@@ -1411,15 +1477,15 @@ function drawTank(c, v) {
       var trx = X + W * (0.20 + i * 0.20) + Math.sin(t * 0.4 + i * 1.9) * 8, tj;
       for (tj = 0; tj < 7; tj++)
         dither(c, trx - tj * 10, Y + 14 + tj * (H - 60) / 7, 30 - tj * 2, (H - 60) / 7 + 2,
-               tankNight ? 'rgba(190,215,255,.20)' : 'rgba(255,244,196,.20)', 1);
+               v.bg.id === 'hang' ? 'rgba(89,230,210,.16)' : tankNight ? 'rgba(190,215,255,.20)' : 'rgba(255,244,196,.20)', 1);
     }
-    c.fillStyle = 'rgba(255,240,190,.40)';
+    c.fillStyle = v.bg.id === 'hang' ? 'rgba(143,240,220,.34)' : 'rgba(255,240,190,.40)';
     for (i = 0; i < 22; i++) {
       var tcx = X + ((hash(i * 17) * W + Math.sin(t + i) * 12 + W) % W);
       c.fillRect(snap(tcx), snap(Y + H - 14 - hash(i * 7) * 44), snap(10 + hash(i * 3) * 24), 2);
     }
     dither(c, X, Y + H - 18, W, 18, 'rgba(5,26,40,.35)', 1);
-    if (tankNight) for (i = 0; i < 30; i++) {
+    if (tankNight && v.bg.id !== 'hang') for (i = 0; i < 30; i++) {
       c.save(); c.globalAlpha = alphaStep(0.35 + Math.abs(Math.sin(t * 2 + i)) * 0.65);
       px(c, X + hash(i * 13) * W, Y + hash(i * 7) * H * 0.55, i % 3 ? 2 : 4, '#dcecff'); c.restore();
     }
@@ -1448,6 +1514,13 @@ function drawTank(c, v) {
         ditherEllipse(c, it.x, floor - 178, 36, 36, 'rgba(255,232,170,.48)', 2);
       } else if (it.id === 'nhasan')      /* cửa tròn sáng: (x-18, floor-88) */
         ditherEllipse(c, it.x - 18, floor - 88, 40, 40, 'rgba(255,220,140,.38)', 1);
+      else if (it.id === 'tinh-the-mach') {
+        ditherEllipse(c, it.x, floor - 96, 66, 66, 'rgba(89,230,210,.36)', 1);
+        ditherEllipse(c, it.x, floor - 96, 38, 38, 'rgba(143,240,220,.40)', 2);
+      } else if (it.id === 'nam-den')
+        ditherEllipse(c, it.x, floor - 84, 58, 58, 'rgba(255,180,210,.30)', 1);
+      else if (it.id === 'thach-nhu')
+        ditherEllipse(c, it.x, floor - 188, 42, 42, 'rgba(143,240,220,.36)', 1);
       drawAnchored(c, it.art, it.x, floor, it.h, 0.5, 1.0);
     });
     if (has('sanh')) {
@@ -1717,6 +1790,7 @@ window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, bands: ba
   hash: hash, snap: snap, px: px, sparkle: sparkle, bubble: bubble, ripple: ripple, pxEllipse: pxEllipse,
   drawFish: drawFish, drawMonster: drawMonster, drawNPC: drawNPC, setCosmetics: setCosmetics, monsterMeta: MONSTER_META, tankItemDefault: tankItemDefault, drawCat: drawCat, drawCharacter: drawCharacter, drawScene: drawScene,
   drawTank: drawTank, tankLargeLayout: tankLargeLayout, asset: asset, drawCover: drawCover,
+  locBadge: locBadge, cupArt: cupArt, rodArt: rodArt, baitArt: baitArt, resolve: resolve,
   pxFrame: pxFrame, ditherEllipse: ditherEllipse, pxRect: pxRect, dither: dither, alphaStep: alphaStep, quantRot: quantRot,
   drawSprite: drawSprite, drawSpriteAt: drawSpriteAt, drawSceneThumb: drawSceneThumb,
   drawBadge: drawBadge, drawPxBar: drawPxBar, cachedLayer: cachedLayer, blitLayer: blitLayer,

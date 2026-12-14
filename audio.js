@@ -19,7 +19,7 @@
                                  setScene(S.loc, L.envAt(Date.now()))
                                  setScene('hosen', env) / setScene({screen:'tank'})
                                  setScene(env)            // chỉ đổi trời
-                               loc: 0..5 hoặc 'ao|suoi|hosen|song|bien|trang'
+                               loc: 0..6 hoặc 'ao|suoi|hosen|song|bien|trang|hang'
                                env: đúng object L.envAt trả về
                                     {hour, night, dusk, weather, event}
                                screen: 'fish' | 'tank' | màn khác bất kỳ
@@ -36,7 +36,7 @@
 var ctx = null, master = null, musicGain = null, musicFilter = null, ambGain = null, sfxGain = null;
 var layers = null, noiseBuf = null, timer = null, step = 0, unlocked = false;
 var settings = { music: true, sfx: true, musicVol: 80, sfxVol: 80 };
-var LOC_IDS = ['ao', 'suoi', 'hosen', 'song', 'bien', 'trang'];
+var LOC_IDS = ['ao', 'suoi', 'hosen', 'song', 'bien', 'trang', 'hang'];
 var scene = { loc: 0, screen: 'fish', hour: 10, night: false, dusk: false,
               weather: 'nang', event: null, monster: false };
 var activeLoc = 0;                    // tông đang phát; scene.loc là tông đích
@@ -266,8 +266,12 @@ var PLACES = [
     motif: [4, 5, -1, 4, 3, -1, 5, 6] },                                     // Biển: sóng, gió
   { root: 45, prog: ['i', 'VI', 'III', 'VII'], scale: MIN, tempo: 1320, density: 0.68,
     arp: 0.22, water: 0.10, waterF: 330, wave: 0.024, wind: 0.017, chime: 0.080, bird: 0,
-    motif: [5, -1, -1, 4, 6, -1, 5, -1] }                                    // Hồ Trăng: hộp nhạc đêm
+    motif: [5, -1, -1, 4, 6, -1, 5, -1] },                                   // Hồ Trăng: hộp nhạc đêm
+  { root: 43, prog: ['i', 'III', 'i', 'VII'], scale: MIN, tempo: 1420, density: 0.56,
+    arp: 0.14, water: 0.14, waterF: 280, wave: 0.018, wind: 0, chime: 0, bird: 0,
+    motif: [4, -1, -1, 3, -1, 5, -1, -1] }                                    // Hang: trầm, thưa, nước ngầm
 ];
+function cave() { return scene.loc === 6; }
 function raining() { return scene.weather === 'mua'; }
 function musicLevel() {
   var v = scene.screen === 'tank' ? 0.34 : (scene.screen === 'fish' ? 0.5 : 0.42);
@@ -289,16 +293,17 @@ function applySceneAudio(tc) {
   var t = ctx.currentTime, k = tc || 0.7, p = PLACES[scene.loc];
   var tank = scene.screen === 'tank', fish = scene.screen === 'fish';
   function to(param, v) { param.cancelScheduledValues(t); param.setTargetAtTime(v, t, k); }
-  to(musicFilter.frequency, scene.monster ? 1200 : tank ? 1500 : raining() ? 3100 :
+  to(musicFilter.frequency, scene.monster ? 1200 : tank ? 1500 : cave() ? 2400 : raining() ? 3100 :
      scene.night ? 3700 : scene.dusk ? 4800 : scene.weather === 'may' ? 5400 : 6500);
   if (settings.music) to(musicGain.gain, musicLevel());
   to(layers.water.g.gain, tank ? 0.075 : p.water * (fish ? 1 : 0.55) * (raining() ? 1.15 : 1));
   to(layers.water.f.frequency, tank ? 290 : p.waterF);
   to(layers.water.lfoG.gain, tank ? 0.012 : p.wave * (fish ? 1 : 0.6));
   to(layers.water.lfo.frequency, scene.loc === 4 ? 0.085 : scene.loc === 1 ? 0.3 : 0.11);
+  /* trong hang mưa chỉ là tiếng nước xa qua vách đá (~1/3), không gió */
   to(layers.rain.g.gain, !raining() || tank ? 0 :
-     (scene.event === 'muaca' ? 0.052 : 0.042) * (fish ? 1 : 0.6));
-  to(layers.wind.g.gain, tank ? 0 : (p.wind + (raining() ? 0.008 : 0)) * (fish ? 1 : 0.5));
+     (scene.event === 'muaca' ? 0.052 : 0.042) * (fish ? 1 : 0.6) * (cave() ? 0.33 : 1));
+  to(layers.wind.g.gain, tank || cave() ? 0 : (p.wind + (raining() ? 0.008 : 0)) * (fish ? 1 : 0.5));
 }
 /* Tiếng thưởng lớn hạ nhạc một nhịp cho nó nổi, rồi trả nhạc lại */
 function duck(factor, dur) {
@@ -521,7 +526,7 @@ function musicStep() {
     }
     var density = p.density * (scene.night ? 0.72 : 1) * (raining() ? 0.82 : 1) *
                   (tank ? 0.62 : scene.screen === 'fish' ? 1 : 0.85) *
-                  (scene.event === 'trangtron' ? 1.15 : 1);
+                  (scene.event === 'trangtron' && activeLoc !== 6 ? 1.15 : 1);
     if (step % 4 === 0) {                               // đệm: vào êm, chồng khuông sau
       var dur = stepMs() * 4 / 1000 + 1.5;
       chord.forEach(function (iv, i) {
@@ -536,7 +541,7 @@ function musicStep() {
       if (deg >= 0 && hash(step * 3 + 7) < density) {
         var shift = [0, 0, 1, 0, -1, 0, 1, 0][cycle % 8];   // vòng sau nhích một bậc
         var idx = clamp(deg + shift, 0, p.scale.length - 1);
-        var m = p.root + 24 + p.scale[idx] + (scene.night && activeLoc !== 5 ? -12 : 0);
+        var m = p.root + 24 + p.scale[idx] + (scene.night && activeLoc !== 5 && activeLoc !== 6 ? -12 : 0);
         bell(midi(m), t, scene.night ? 2.2 : 1.7, 0.052, musicGain);
         if (hash(step * 5 + 2) < 0.22 * density)        // điểm xuyết một nốt sau
           bell(midi(p.root + 24 + p.scale[clamp(idx + 2, 0, p.scale.length - 1)]),
@@ -546,7 +551,7 @@ function musicStep() {
       var iv = chord[1 + Math.floor(hash(step * 11) * (chord.length - 1))];
       pluck(midi(p.root + iv + 12), t, 0.036, musicGain);
     }
-    if (scene.event === 'trangtron' && step % 8 === 6)  // trăng tròn: một tia chuông cao
+    if (scene.event === 'trangtron' && activeLoc !== 6 && step % 8 === 6)  // trăng tròn: một tia chuông cao
       bell(midi(p.root + 36 + p.scale[4]), t, 1.6, 0.028, musicGain);
     ambientEvent(p, t);
     step++;
@@ -561,6 +566,12 @@ function ambientEvent(p, t) {
     return;
   }
   if (scene.screen !== 'fish') return;                  // trong shop/sổ thì chỉ còn nước xa
+  if (activeLoc === 6) {   /* hang: chỉ giọt thấm + cá đớp, không chim/dế/chuông gió */
+    if (r < (raining() ? 0.34 : 0.18)) { plopAt(at, 0.04, ambGain);
+      if (raining() && r < 0.14) plopAt(at + 0.3, 0.026, ambGain); }
+    else if (r < 0.42 && scene.event === 'muaca') plopAt(at, 0.05, ambGain);
+    return;
+  }
   var opts = [[scene.event === 'muaca' ? 0.17 : raining() ? 0.10 : 0.055,
                function () { plopAt(at, 0.05, ambGain); }]];
   if (raining()) opts.push([0.16, function () { plopAt(at, 0.028, ambGain); }]);  // giọt lẻ

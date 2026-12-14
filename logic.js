@@ -77,14 +77,34 @@ var LOCATIONS = [
       ['Cá Lam Đêm','#33507d','#8fb8e8',24],['Cá Hồng Hoàng Hôn','#c96a7d','#ffd0d8',26],
       ['Cá Vảy Ngọc Trai','#e2d9ec','#b8a8e0',28],['Cá Đom Đóm','#2f3a5e','#b8f28f',14],
       ['Cá Trăng Khuyết','#d9d2f0','#6a5aa8',34],['Cá Mộng Mơ','#6a4a9c','#ff9ed2',36],
-      ['Cá Ngân Hà','#1c2447','#8fd0ff',58],['Nữ Hoàng Trăng','#f2ecff','#c9a8ff',96]] }
+      ['Cá Ngân Hà','#1c2447','#8fd0ff',58],['Nữ Hoàng Trăng','#f2ecff','#c9a8ff',96]] },
+  /* v16: nơi thứ bảy mở ở cấp 28. priceMul 26 (x1,625 Hồ Trăng, nối tiếp
+     nhịp x1,64-1,80 của sáu nơi đầu): mô phỏng cùng cần/mồi cuối v15 cho
+     khoảng 4,4 nghìn xu/lượt ở vùng giữa so với 2,8 nghìn ở Hồ Trăng,
+     đủ lý do xuống hang mà đồ Hồ Trăng vẫn câu tốt ngay từ ngày đầu.
+     Hang tối quanh năm nên không loài nào là "cá đêm" (xem SPECIES). */
+  { id:'hang', name:'Hang Nước Ngầm', level:28, priceMul:26,
+    desc:'Hang sâu dưới núi, mạch nước lạnh và tinh thể phát sáng.',
+    sky:['#12252f','#1d3a44'], far:'#1c3038', near:'#12242b', water:['#175d68','#0a2f3c'],
+    sand:'#3d4a4a', accent:'#59e6d2', kind:'cave',
+    fish:[
+      ['Cá Mù Bạc','#c8d2d4','#f2f7f5',14],['Cá Đốm Lam','#315d75','#59c7e6',12],
+      ['Cá Chạch Hang','#5a5148','#a99a86',22],['Cá Vây Ngọc','#2d7d76','#8ff0dc',18],
+      ['Cá Trắng Mạch Ngầm','#e4ecea','#a9d8d2',26],['Cá Đèn Xanh','#173f4d','#4de8c2',16],
+      ['Cá Râu Thủy Tinh','#8fb8c4','#e6fbff',34],['Cá Nấm Hồng','#6e4a63','#ff9ec7',20],
+      ['Cá Tinh Thể Tím','#4a3a75','#b89cff',30],['Cá Bóng Hang','#18222e','#4a6a7d',42],
+      ['Cá Ngọc Mạch','#14665e','#6ff2d8',58],['Nữ Hoàng Hang Sâu','#e8f4f2','#59e6d2',92]] }
 ];
 
 var SPECIES = [], SPECIES_BY_ID = {};
 LOCATIONS.forEach(function (loc, li) {
   loc.fish.forEach(function (f, i) {
     var sp = { id: loc.id + i, loc: li, index: i, name: f[0], body: f[1], fin: f[2],
-      baseSize: f[3], rarity: RARITY_BY_INDEX[i], night: (i === 9 || i === 10 || loc.kind === 'moon') };
+      baseSize: f[3], rarity: RARITY_BY_INDEX[i],
+      /* v16: trong hang không có ngày/đêm — cá hang không mang cờ cá đêm,
+         nên không loài nào bị giảm trọng số ban ngày, lưới/đơn cá đêm
+         không nhắm vào hang và bộ cá đêm cũ giữ nguyên. */
+      night: loc.kind !== 'cave' && (i === 9 || i === 10 || loc.kind === 'moon') };
     SPECIES.push(sp); SPECIES_BY_ID[sp.id] = sp;
   });
 });
@@ -102,7 +122,12 @@ var RODS = [
   { id:'sen',   name:'Cần Hoa Sen',       price:9000,  power:1.9,  safe:12, rare:0.18, color:'#ff7fa5', desc:'Khắc hoa sen, cá đẹp tự tìm đến.' },
   { id:'song',  name:'Cần Sóng Biển',     price:26000, power:2.25, safe:15, rare:0.26, color:'#1fa8c9', desc:'Sinh ra cho cá biển khổng lồ.' },
   { id:'vang',  name:'Cần Mạ Vàng',       price:75000, power:2.7,  safe:18, rare:0.36, color:'#f2b52e', desc:'Lấp lánh dưới nắng, cá hiếm mê.' },
-  { id:'trang', name:'Cần Ánh Trăng',     price:200000, power:3.3,  safe:22, rare:0.52, color:'#c9b8ff', desc:'Truyền thuyết của các cần thủ.' }
+  { id:'trang', name:'Cần Ánh Trăng',     price:200000, power:3.3,  safe:22, rare:0.52, color:'#c9b8ff', desc:'Truyền thuyết của các cần thủ.' },
+  /* v16: +18% lực, vùng an toàn +4, cá hiếm +0,16 so với Cần Ánh Trăng.
+     600.000 xu là khoảng 140 lượt câu vùng giữa ở hang bằng đồ v15
+     (chưa tính đơn/chợ/bể) — một đích thật, không phải bức tường cày;
+     không khóa cấp, đúng lệ mọi cần trước. */
+  { id:'mach',  name:'Cần Mạch Tinh Thể', price:600000, power:3.9,  safe:26, rare:0.68, color:'#45d6c2', desc:'Lõi tinh thể mạch ngầm, sáng lạnh trong hang sâu.' }
 ];
 var BAITS = [
   { id:'giun',  name:'Giun Đất',       price:0,    pack:0,  bite:0,    rare:0,    desc:'Miễn phí, dùng mãi không hết.' },
@@ -110,7 +135,11 @@ var BAITS = [
   { id:'tom',   name:'Tôm Nhỏ',        price:120,  pack:20, bite:0.25, rare:0.10, desc:'Mùi thơm, dụ cá khá.' },
   { id:'sau',   name:'Sâu Béo',        price:600,  pack:20, bite:0.35, rare:0.18, desc:'Béo ngậy, cá hiếm khó cưỡng.' },
   { id:'gia',   name:'Mồi Giả Lấp Lánh',price:1800, pack:20, bite:0.45, rare:0.30, desc:'Nhấp nháy như cá mồi thật.' },
-  { id:'sao',   name:'Mồi Bụi Sao',    price:6000, pack:20, bite:0.55, rare:0.50, desc:'Phát sáng trong đêm, cực phẩm.' }
+  { id:'sao',   name:'Mồi Bụi Sao',    price:6000, pack:20, bite:0.55, rare:0.50, desc:'Phát sáng trong đêm, cực phẩm.' },
+  /* v16: 500 xu/lượt (Mồi Bụi Sao 300). Phần cá hiếm cộng thêm đo ra
+     xấp xỉ phần chênh giá ở hang, nên đây là mồi cho sổ cá/thủy quái
+     chứ không phải mồi bắt buộc để kiếm xu; Bụi Sao vẫn là lựa chọn tốt. */
+  { id:'dom',   name:'Mồi Đóm Hang',   price:10000, pack:20, bite:0.63, rare:0.64, desc:'Đóm sáng xanh của hang sâu, cá mạch ngầm khó cưỡng.' }
 ];
 /* Nâng cấp theo cấp: giỏ, dây, lưỡi, bùa may, lưới */
 var UPGRADES = {
@@ -122,7 +151,9 @@ var UPGRADES = {
     desc:function(){ return 'Lực kéo +8% mỗi cấp'; } },
   charm:  { name:'Bùa May Mắn', icon:'upgrade-charm', max:5, prices:[500,1500,4000,18000,60000],
     desc:function(){ return 'Tỉ lệ cá hiếm +6% mỗi cấp'; } },
-  net:    { name:'Lưới Bị Động', icon:'upgrade-net', max:5, prices:[400,1200,3500,14000,45000],
+  /* v16: cấp lưới thứ sáu cho tấm lưới thứ bảy (bảy nơi, mỗi nơi một
+     cái như trước). 160.000 xu, dưới một buổi câu ở hang. */
+  net:    { name:'Lưới Bị Động', icon:'upgrade-net', max:6, prices:[400,1200,3500,14000,45000,160000],
     desc:function(l){ return 'Có ' + (l+1) + ' → ' + (l+2) + ' lưới, đặt mỗi nơi 1 cái'; } }
 };
 function basketCap(l) { return 12 + l * 8; }
@@ -171,12 +202,25 @@ var TANK_DECOR = [
     desc:'Mỏ neo thừng quấn, san hô bám quanh.' },
   { id:'haidang', name:'Hải Đăng San Hô', price:260000, level:18, score:16, large:true,
     theme:'bien', art:'v8/props/tank-lighthouse',
-    desc:'Hải đăng sọc san hô, đèn sáng trên cao.' }
+    desc:'Hải đăng sọc san hô, đèn sáng trên cao.' },
+  /* v16: bộ lớn thứ ba, đúng ba món cho trần ba món lớn đang bày.
+     Tổng 1.140.000 xu mở dần cấp 28/31/34; điểm cả bộ kể cả bonus là
+     54, nhỉnh hơn bộ biển (50) chứ không thay được nuôi cá quý. */
+  { id:'tinh-the-mach', name:'Tinh Thể Mạch', price:220000, level:28, score:12, large:true,
+    theme:'hang', art:'v16/tank/tinh-the-mach',
+    desc:'Cụm tinh thể xanh ngọc của mạch nước ngầm.' },
+  { id:'nam-den', name:'Nấm Đèn Hang', price:360000, level:31, score:14, large:true,
+    theme:'hang', art:'v16/tank/nam-den',
+    desc:'Chùm nấm hang phát sáng dịu dưới đáy bể.' },
+  { id:'thach-nhu', name:'Thạch Nhũ Phát Sáng', price:560000, level:34, score:16, large:true,
+    theme:'hang', art:'v16/tank/thach-nhu',
+    desc:'Thạch nhũ cổ, đầu nhọn sáng như giọt nước mạch.' }
 ];
 var DECOR_LARGE_MAX = 3;
 var DECOR_THEMES = {
   lang: { name: 'Làng Quê', ids: ['conglang', 'guong', 'nhasan'], bonus: 12 },
-  bien: { name: 'Bờ Biển', ids: ['thung', 'neo', 'haidang'], bonus: 12 }
+  bien: { name: 'Bờ Biển', ids: ['thung', 'neo', 'haidang'], bonus: 12 },
+  hang: { name: 'Hang Nước Ngầm', ids: ['tinh-the-mach', 'nam-den', 'thach-nhu'], bonus: 12 }
 };
 /* Năm nền đầu giữ nguyên id/giá của save cũ. Ba nền đợt 11 là tranh
    vẽ riêng 676x452, giá nối tiếp Kẹo Hồng nhưng vẫn dưới decor lớn
@@ -193,7 +237,11 @@ var TANK_BGS = [
   { id:'ran', name:'Rạn San Hô', price:42000, art:'v8/tank/bg-reef',
     desc:'San hô hai bên rạn', top:'#43c5cf', bot:'#0e86a1', sand:'#fbe4bd' },
   { id:'trang', name:'Hồ Trăng', price:68000, art:'v8/tank/bg-moon', night:true,
-    desc:'Trăng, liễu và pha lê', top:'#1a3e5b', bot:'#232056', sand:'#7473b3' }
+    desc:'Trăng, liễu và pha lê', top:'#1a3e5b', bot:'#232056', sand:'#7473b3' },
+  /* v16: nền hang 140.000 xu, nối tiếp Hồ Trăng; nền không khóa cấp
+     như mọi nền cũ. Màu top/bot/sand chỉ dùng lúc ảnh chưa tải. */
+  { id:'hang', name:'Hang Nước Ngầm', price:140000, art:'v16/tank/bg-hang', night:true,
+    desc:'Thạch nhũ, nấm đèn và mạch tinh thể', top:'#173a44', bot:'#0a242e', sand:'#46524e' }
 ];
 /* Góc chill: mọi món đã làm quà xu của Mochi hậu hơn +10% từ đợt 3.
    Hai món đợt 6 có thêm tác dụng riêng nhưng cố ý nhỏ và có trần:
@@ -242,7 +290,7 @@ var ACHIEVEMENTS = [
   { id:'s10', name:'Sổ Tay Mở Đầu', text:'Gặp 10 loài cá', key:'species', target:10, coins:300 },
   { id:'s30', name:'Nhà Sưu Tầm', text:'Gặp 30 loài cá', key:'species', target:30, coins:1500 },
   { id:'s60', name:'Bách Khoa Cá', text:'Gặp 60 loài cá', key:'species', target:60, coins:8000 },
-  { id:'s72', name:'Trọn Bộ 72 Loài', text:'Gặp đủ 72 loài cá', key:'species', target:72, coins:50000 },
+  { id:'s72', name:'Trọn Bộ 72 Loài', text:'Gặp 72 loài cá', key:'species', target:72, coins:50000 },
   { id:'l5', name:'Lên Tay', text:'Đạt cấp 5', key:'level', target:5, coins:400 },
   { id:'l15', name:'Cần Thủ Chuyên Nghiệp', text:'Đạt cấp 15', key:'level', target:15, coins:3000 },
   { id:'l25', name:'Bậc Thầy Câu Cá', text:'Đạt cấp 25', key:'level', target:25, coins:15000 },
@@ -275,13 +323,24 @@ var ACHIEVEMENTS = [
   /* Đợt 8: Sổ Khách Quý (mục 13). Chỉ tính 8 đơn quý viết sẵn, đơn quý
      lặp lại sau đó đếm riêng nên hai mốc này không bị cày vòng. */
   { id:'guest4', name:'Khách Quý Ghé Bờ', text:'Xong 4 đơn trong Sổ Khách Quý', key:'guestsDone', target:4, coins:6000, shells:8 },
-  { id:'guest8', name:'Cả Bờ Nước Là Bạn', text:'Xong đủ 8 đơn trong Sổ Khách Quý', key:'guestsDone', target:8, coins:30000, shells:16 }
+  { id:'guest8', name:'Cả Bờ Nước Là Bạn', text:'Xong đủ 8 đơn trong Sổ Khách Quý', key:'guestsDone', target:8, coins:30000, shells:16 },
+  /* v16: mốc hang giữ nguyên mọi thành tựu cũ (s72 vẫn là mốc 72 loài,
+     ai đã nhận không mất gì), chỉ thêm đích mới ở trên. */
+  { id:'l28', name:'Xuống Hang Nước Ngầm', text:'Đạt cấp 28, mở Hang Nước Ngầm', key:'level', target:28, coins:25000, shells:10 },
+  { id:'hang12', name:'Sổ Mạch Ngầm', text:'Gặp đủ 12 loài ở Hang Nước Ngầm', key:'caveSpecies', target:12, coins:40000, shells:14 },
+  { id:'s84', name:'Trọn Bộ 84 Loài', text:'Gặp đủ 84 loài cá', key:'species', target:84, coins:100000, shells:20 },
+  { id:'machlong', name:'Gặp Mạch Long', text:'Bắt được Mạch Long trong hang', key:'machLong', target:1, coins:50000, shells:16 },
+  { id:'quai7', name:'Bảy Thủy Quái', text:'Bắt được thủy quái của cả 7 nơi', key:'monstersCaught', target:7, coins:150000, shells:25 },
+  { id:'l35', name:'Huyền Thoại Mạch Nước', text:'Đạt cấp 35', key:'level', target:35, coins:70000, shells:18 }
 ];
 var TITLES = [
   { level:1, name:'Người Mới Bên Ao' }, { level:3, name:'Cần Thủ Tập Sự' },
   { level:6, name:'Bạn Của Hồ Sen' }, { level:10, name:'Tay Câu Sông Lớn' },
   { level:15, name:'Kẻ Săn Cá Biển' }, { level:22, name:'Người Gác Hồ Trăng' },
-  { level:30, name:'Huyền Thoại Chill' }
+  /* v16: 28 theo nơi mới, giữ nguyên mốc 30 cũ (save đang đeo không bị
+     tụt danh hiệu), 35 là đích dài hạn mới. */
+  { level:28, name:'Người Xuống Mạch Ngầm' }, { level:30, name:'Huyền Thoại Chill' },
+  { level:35, name:'Huyền Thoại Mạch Nước' }
 ];
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -520,13 +579,20 @@ var EVENT_INFO = {
   muaca:    { name:'Mưa Cá!', desc:'Cá cắn nhanh +40%, cá hiếm +35%' },
   trangtron:{ name:'Trăng Tròn!', desc:'Cá đêm và cá hiếm +60%' }
 };
-function envRareBonus(env) {
+/* `locIndex` tùy chọn (v16): không truyền thì đúng số cũ cho mọi chỗ
+   hỏi trời nói chung. Trong Hang Nước Ngầm mây/đêm/trăng ngoài núi
+   không chạm tới mặt nước nên không cộng gì; chỉ mưa ngoài hang làm
+   mạch nước dâng (+0,15, mưa cá/nước dâng mạnh thêm +0,35 như cũ).
+   Nhờ vậy cá hang câu được như nhau ngày hay đêm, và Hồ Trăng vẫn là
+   nơi của đêm trăng tròn chứ không bị hang nuốt mất bản sắc. */
+function envRareBonus(env, locIndex) {
   var b = 0;
+  var cave = !!(LOCATIONS[locIndex] && LOCATIONS[locIndex].kind === 'cave');
   if (env.weather === 'mua') b += 0.15;
-  if (env.weather === 'may') b += 0.06;
-  if (env.night) b += 0.10;
+  if (!cave && env.weather === 'may') b += 0.06;
+  if (!cave && env.night) b += 0.10;
   if (env.event === 'muaca') b += 0.35;
-  if (env.event === 'trangtron') b += 0.60;
+  if (!cave && env.event === 'trangtron') b += 0.60;
   return b;
 }
 
@@ -592,7 +658,7 @@ function makeFish(sp, rng, opts) {
    từ rollCatch (câu tay), lưới bị động không ăn buff cũng không trừ lượt. */
 function rollSpecies(s, locIndex, env, rng, castQuality, opts) {
   opts = opts || {};
-  var bonus = gear(s).rare + envRareBonus(env) + (castQuality || 0) * 0.25 +
+  var bonus = gear(s).rare + envRareBonus(env, locIndex) + (castQuality || 0) * 0.25 +
               (opts.rareBonus || 0);
   if (v8of(s).weekly.featured === locIndex) bonus += 0.18;   // tuần lễ bờ nước
   /* Mùa mềm (đợt 4): nơi đẹp của mùa +0,06 cá hiếm (một phần ba tuần lễ,
@@ -663,7 +729,7 @@ function rollCatchCore(s, locIndex, env, rng, castQuality, opts) {
     { rareBonus: buffRare + placeRare, missingMul: fl.missing ? 4 : 0,
       targetSp: clueOn ? clue.sp : '', targetMul: clueOn ? 3 : 0 });
   var v = rng(), variant = '';
-  var vBonus = Math.max(0.3, 1 + gear(s).rare + envRareBonus(env) + buffRare + placeRare);
+  var vBonus = Math.max(0.3, 1 + gear(s).rare + envRareBonus(env, locIndex) + buffRare + placeRare);
   if (v < 0.004 * vBonus) variant = 'cauvong';
   else if (v < 0.022 * vBonus) variant = 'vang';
   var fish = makeFish(sp, rng, { variant: variant,
@@ -994,12 +1060,12 @@ function baseSellPrice(s, f) {
 /* ---------- Chợ Sớm: giá cá theo ngày thật (đợt 11 v8) ----------
    Bảng giá là HÀM THUẦN của ngày lịch địa phương: không lưu vào save,
    không rng, mở lại game hay chuyển save cũ cũng ra đúng một bảng. Chọn
-   bản an toàn hơn một "thị trường" biến động toàn bộ 72 loài:
+   bản an toàn hơn một "thị trường" biến động toàn bộ mọi loài:
    - Mỗi nơi đúng 1 loài được giá +20%, nên nơi nào đã mở cũng có một
      đích hôm nay; hoán vị theo chu kỳ 12 ngày nên đủ 12 loài của nơi
      đều tới lượt, không loài nào bị bỏ quên hay lặp trong cùng chu kỳ.
-   - Mỗi ngày 1 nơi chợ đông +5% mọi cá của nơi đó (chu kỳ 6 ngày đủ 6
-     nơi). Cộng thẳng với loài được giá, trần đúng x1,25 — vẫn dưới hệ
+   - Mỗi ngày 1 nơi chợ đông +5% mọi cá của nơi đó (chu kỳ bằng số nơi,
+     v16 là 7 ngày đủ 7 nơi; bảng vẫn hàm thuần của ngày). Cộng thẳng với loài được giá, trần đúng x1,25 — vẫn dưới hệ
      số đơn thấp nhất game (đơn cá Vàng x1,30 + tiền cố định) và dưới
      x1,50/x1,60 của Khách Quý, nên bán thẳng không nuốt vòng đơn.
    - Chỉ 3 loài Thường/Khá ở 3 nơi khác nhau bị -5%; không bao giờ ở Ao
@@ -1045,7 +1111,7 @@ function marketRaw(dayNo) {
   function cyclePos(n) {
     return { cycle: Math.floor(dayNo / n), pos: ((dayNo % n) + n) % n };
   }
-  var six = cyclePos(LOCATIONS.length);
+  var six = cyclePos(LOCATIONS.length);   // v16: chu kỳ 7 nơi
   var featuredLoc = marketPermutation(LOCATIONS.length,
     'cho-som|noi|' + six.cycle)[six.pos];
   var twelve = cyclePos(12), highByLoc = {};
@@ -1093,7 +1159,7 @@ function marketEntry(s, kind, spId, raw, beginner) {
       (protectedLow ? 'giữ giá gốc cho người mới'
         : (mul >= 1 ? '+' : '') + Math.round((mul - 1) * 100) + '%') };
 }
-/* Bảng giá hôm nay cho UI. `high` đủ 6 nơi (mỗi nơi một loài), `low`
+/* Bảng giá hôm nay cho UI. `high` đủ mọi nơi (mỗi nơi một loài), `low`
    đúng 3 loài; mỗi dòng có `unlocked` để UI chỉ hiện nơi đã mở trước,
    đừng bày nơi chưa mở như một việc phải chạy theo. Không có bảng ngày
    mai trong API là có chủ ý. */
@@ -1313,8 +1379,8 @@ function pageOf(items, page, perPage, fallback) {
   return { items: items.slice(at * n, at * n + n), page: at, pages: pages,
     total: items.length, perPage: n };
 }
-/* Mặc định 8 thẻ/trang decor (lưới 2x4 hiện tại: trang 0 là 8 món cũ,
-   trang 1 là 6 món lớn) và 4 thẻ/trang góc chill như shop hiện tại.
+/* Mặc định 8 thẻ/trang decor (lưới 2x4 hiện tại; v16 có 17 món nên
+   tự thành ba trang) và 4 thẻ/trang góc chill như shop hiện tại.
    Nền bể là trang riêng của UI, không trộn vào các trang này. */
 function tankDecorPage(s, page, perPage) {
   var out = pageOf(tankDecorList(s), page, perPage, 8), info = decorInfo(s);
@@ -1571,7 +1637,9 @@ var NET_MS = 12 * 60 * 1000, NET_CAP = 8;
    và sức chứa 8 con nên không thành máy in xu. Cá to đáng tiền hơn mỗi
    con và nuôi kỷ lục/bộ cá to, nhưng chậm hơn 4 phút mỗi con; cá đêm nhắm đúng
    loài đêm của nơi (ở Hồ Trăng loài nào cũng là cá đêm nên chế độ này
-   không đổi phân bố, chỉ chậm hơn — UI nên gợi ý hai chế độ kia ở đó). */
+   không đổi phân bố, chỉ chậm hơn — UI nên gợi ý hai chế độ kia ở đó).
+   v16: Hang Nước Ngầm không có cá đêm nên lưới cá đêm ở đó cũng chỉ
+   chậm hơn, không khóa loài nào; lưới thường/cá to là lựa chọn đúng. */
 var NET_MODES = {
   thuong: { name: 'Lưới Thường', ms: NET_MS,
     desc: 'Một cá mỗi 12 phút, đủ mọi loài' },
@@ -1723,6 +1791,16 @@ function achValue(s, key) {
   if (key === 'reputation') return v8of(s).reputation;
   if (key === 'maxGen') return maxGenOf(s);
   if (key === 'bestCatchStreak') return v8of(s).records.streak.bestCatch;
+  if (key === 'caveSpecies') return SPECIES.filter(function (sp) {
+    return LOCATIONS[sp.loc].kind === 'cave' &&
+      s.collection[sp.id] && s.collection[sp.id].n > 0;
+  }).length;
+  if (key === 'monstersCaught') return MONSTERS.filter(function (m) {
+    var r = v13of(s).monsters[m.id]; return r && r.caught > 0;
+  }).length;
+  if (key === 'machLong') {
+    var ml = v13of(s).monsters['mach-long']; return ml && ml.caught > 0 ? 1 : 0;
+  }
   if (key === 'bestTankScore') {
     /* Điểm bể hiện tại là dữ liệu thật: ghi luôn vào kỷ lục để bán bớt
        cá sau đó không làm mất thành tựu/danh hiệu đã đạt. */
@@ -1793,6 +1871,10 @@ function makeOrder(s, rng) {
     : open[Math.floor(rng() * open.length) % open.length];
   var kinds = ['species','species','species','species','species','rarity','rarity',
                'big','night','night'];
+  /* v16: hang không có cá đêm — bỏ đơn cá đêm ở đó thay vì giao một
+     đơn không bao giờ đủ cá. Nơi khác giữ nguyên bể chọn và thứ tự rng. */
+  if (!SPECIES.some(function (sp) { return sp.loc === loc && sp.night; }))
+    kinds = kinds.filter(function (k) { return k !== 'night'; });
   if (s.level >= 10) kinds.push('variant');          // đơn cá Vàng: hiếm, tùy chọn
   var kind = kinds[Math.floor(rng() * kinds.length) % kinds.length];
   var o = { id: 'o' + (++v.orderSeq), kind: kind, loc: loc, qty: 1, sp: '',
@@ -1942,14 +2024,28 @@ LOCATIONS.forEach(function (loc, li) {
   { id:'dem', kind:'species', name:'Ban Đêm Bờ Nước', desc:'Gặp mọi loài cá đêm',
     species: SPECIES.filter(function (sp) { return sp.night; }).map(function (sp) { return sp.id; }),
     coins:5000, shells:12, exp:250 },
-  { id:'suthi', kind:'species', name:'Sáu Bóng Sử Thi', desc:'Gặp cá Sử Thi của cả 6 nơi',
-    species: SPECIES.filter(function (sp) { return sp.rarity === 3; }).map(function (sp) { return sp.id; }),
+  /* v16: ba bộ cũ dưới đây GIỮ NGUYÊN id/loài/thưởng của sáu nơi trên
+     mặt đất — ai đã nhận không bị bộ tự mở lại thành chưa đủ, ai đủ mà
+     chưa nhận không mất thưởng vì hang xuất hiện. Đích bảy nơi/84 loài
+     là bộ mới riêng ở ngay sau. Bộ cá đêm không đổi vì cá hang không
+     mang cờ cá đêm. */
+  { id:'suthi', kind:'species', name:'Sáu Bóng Sử Thi', desc:'Gặp cá Sử Thi của 6 nơi trên mặt đất',
+    species: SPECIES.filter(function (sp) { return sp.rarity === 3 && sp.loc < 6; }).map(function (sp) { return sp.id; }),
     coins:3500, shells:9, exp:200 },
-  { id:'huyenthoai', kind:'species', name:'Sáu Huyền Thoại', desc:'Gặp cá Huyền Thoại của cả 6 nơi',
-    species: SPECIES.filter(function (sp) { return sp.rarity === 4; }).map(function (sp) { return sp.id; }),
+  { id:'huyenthoai', kind:'species', name:'Sáu Huyền Thoại', desc:'Gặp cá Huyền Thoại của 6 nơi trên mặt đất',
+    species: SPECIES.filter(function (sp) { return sp.rarity === 4 && sp.loc < 6; }).map(function (sp) { return sp.id; }),
     coins:15000, shells:18, exp:500 },
-  { id:'tron72', kind:'species', name:'Bách Khoa Bờ Nước', desc:'Gặp đủ 72 loài cá',
-    species: SPECIES.map(function (sp) { return sp.id; }), coins:20000, shells:25, exp:800 },
+  { id:'tron72', kind:'species', name:'Bách Khoa Bờ Nước', desc:'Gặp đủ 72 loài trên mặt đất',
+    species: SPECIES.filter(function (sp) { return sp.loc < 6; }).map(function (sp) { return sp.id; }),
+    coins:20000, shells:25, exp:800 },
+  { id:'suthi7', kind:'species', name:'Bảy Bóng Sử Thi', desc:'Gặp cá Sử Thi của cả 7 nơi',
+    species: SPECIES.filter(function (sp) { return sp.rarity === 3; }).map(function (sp) { return sp.id; }),
+    coins:20000, shells:14, exp:500 },
+  { id:'huyenthoai7', kind:'species', name:'Bảy Huyền Thoại', desc:'Gặp cá Huyền Thoại của cả 7 nơi',
+    species: SPECIES.filter(function (sp) { return sp.rarity === 4; }).map(function (sp) { return sp.id; }),
+    coins:60000, shells:22, exp:1000 },
+  { id:'tron84', kind:'species', name:'Bách Khoa Cả Mạch Nước', desc:'Gặp đủ 84 loài cá',
+    species: SPECIES.map(function (sp) { return sp.id; }), coins:100000, shells:30, exp:1600 },
   { id:'vang6', kind:'golden', name:'Tủ Vàng Nhỏ', desc:'Câu cá Vàng của 6 loài khác nhau',
     target:6, coins:2500, shells:9, exp:200 },
   { id:'vang18', kind:'golden', name:'Tủ Vàng Lớn', desc:'Câu cá Vàng của 18 loài khác nhau',
@@ -2078,7 +2174,9 @@ function activeBuffs(s) {
    Mochi, triển lãm, vuốt mèo) giữ nguyên để không thành việc phải canh. */
 function progressScale(s) {
   var open = unlockedLocs(s), hi = open[open.length - 1];
-  return { loc: hi, volume: [1, 1.25, 1.6, 2, 2.5, 3][hi] };
+  /* v16: hang 3,5 (tuần 175 cá, mùa 28 cá của mùa) — nối nhịp cũ,
+     không nhảy vọt vì giá cá đã nhân riêng vào thưởng. */
+  return { loc: hi, volume: [1, 1.25, 1.6, 2, 2.5, 3, 3.5][hi] };
 }
 function weekKey(now) {
   var d = new Date(now);
@@ -2335,7 +2433,10 @@ function makeClue(s, rng) {
   });
   if (missing.length && rng() < 0.75) pool = missing;   // ưu tiên loài còn thiếu
   var sp = pool[Math.floor(rng() * pool.length) % pool.length];
-  var conds = ['dem', 'mua', 'chieu', 'may'];
+  /* v16: trong hang chỉ đêm hoặc mưa ngoài hang (nước dâng) là điều
+     kiện có nghĩa; không giao manh mối chạng vạng/nhiều mây dưới núi. */
+  var conds = LOCATIONS[loc].kind === 'cave' ? ['dem', 'mua']
+    : ['dem', 'mua', 'chieu', 'may'];
   var condition = (sp.night && rng() < 0.55) ? 'dem'
     : conds[Math.floor(rng() * conds.length) % conds.length];
   return { id: 'c' + (++v.clueSeq), sp: sp.id, loc: loc, condition: condition,
@@ -2411,7 +2512,7 @@ function tankScore(s) {
   var parts = { fish: 0, variants: 0, traits: 0, diversity: 0, decor: 0, happy: 0 };
   var species = {}, locs = {};
   s.tank.fish.forEach(function (f) {
-    /* v13: thủy quái con không phải 72 loài nhưng là con quý nhất bể */
+    /* v13: thủy quái con không phải loài trong sổ nhưng là con quý nhất bể */
     if (f.monsterBaby && MONSTER_BY_ID[f.monsterId]) {
       parts.fish += 45; species[f.sp] = 1; locs[MONSTER_BY_ID[f.monsterId].loc] = 1;
       return;
@@ -2634,7 +2735,10 @@ function recordBook(s) {
    bị khóa: mô phỏng cho thấy loài của mùa đi từ khoảng 6-8% lên 11-15%
    số cá, phần còn lại vẫn ra bình thường. Ba mục tiêu mỗi mùa, bỏ lỡ
    không phạt; thưởng xu/EXP tính theo nơi cao nhất lúc nhận nên mở nơi
-   mới giữa mùa không làm mục tiêu thành tiền lẻ. */
+   mới giữa mùa không làm mục tiêu thành tiền lẻ. v16: hang không là
+   "nơi đẹp" của mùa nào (dưới núi không có mùa, và mùa không bao giờ
+   bày nơi chưa mở), nhưng loài của mùa ở hang vẫn gấp đôi khi đã mở
+   hang vì loài chọn theo vị trí trong bảng. */
 var SEASONS = {
   xuan: { id: 'xuan', name: 'Mùa Xuân', months: [2, 3, 4], locs: [0, 1], fishIndex: 5,
     desc: 'Nước ấm dần, Ao Làng và Suối Trong rộn ràng nhất',
@@ -2746,7 +2850,9 @@ var TITLES_V8 = [
   { id: 'gen', name: 'Người Nuôi Bốn Đời Cá', text: 'Nuôi được cá con đời thứ 4', key: 'maxGen', target: 4 },
   { id: 'tuan', name: 'Người Giữ Nhịp Tuần Lễ', text: 'Xong 24 mục tiêu tuần lễ', key: 'weeklyDone', target: 24 },
   { id: 'mua', name: 'Bạn Bờ Nước Quanh Năm', text: 'Xong 9 mục tiêu mùa', key: 'seasonDone', target: 9 },
-  { id: 'khachquy', name: 'Người Khách Quý Tìm Tới', text: 'Xong đủ 8 đơn Sổ Khách Quý', key: 'guestsDone', target: 8 }
+  { id: 'khachquy', name: 'Người Khách Quý Tìm Tới', text: 'Xong đủ 8 đơn Sổ Khách Quý', key: 'guestsDone', target: 8 },
+  { id: 'machngam', name: 'Người Giữ Sổ Mạch Ngầm', text: 'Gặp đủ 12 loài ở Hang Nước Ngầm', key: 'caveSpecies', target: 12 },
+  { id: 'bayquai', name: 'Bạn Của Bảy Thủy Quái', text: 'Bắt được thủy quái của cả 7 nơi', key: 'monstersCaught', target: 7 }
 ];
 function titleList(s) {
   var v = v8of(s);
@@ -2780,7 +2886,7 @@ function selectTitle(s, id) {
    - 'streak': chuỗi kéo cá không hụt bằng 45% chuỗi dài nhất từng có
      (kẹp 6-18). Chuỗi của thử thách đếm riêng từ lúc sinh, hụt cá qua
      noteMiss thì về 0 — chuỗi cũ đang dài sẵn không tặng khống.
-   - 'rare': cá Hiếm trở lên câu tay, 3 con ở Ao Làng tới 13 ở Hồ Trăng.
+   - 'rare': cá Hiếm trở lên câu tay, 3 con ở Ao Làng tới 15 ở hang (v16).
    Chỉ câu tay tính (lưới không làm hộ). Không hết hạn phạt: chưa xong thì
    mai thẻ mới, xong mà chưa nhận thì thẻ ở lại tới khi nhận. Thưởng nhỏ
    có trần ngày (3 vỏ sò) nên không thành nguồn vỏ sò thứ hai của đơn. */
@@ -3298,7 +3404,19 @@ function villageCommonFish(s, f) {
     !(rec.best && f.size >= rec.best - 0.001));
 }
 function villageWeatherNote(s, e) {
-  var bonus = Math.round(envRareBonus(e) * 100);
+  /* v16: đang ở hang thì chuyện trời phải nói đúng số trong hang:
+     trăng/mây/đêm ngoài núi không cộng gì, chỉ mưa làm nước dâng. */
+  if (LOCATIONS[s.loc] && LOCATIONS[s.loc].kind === 'cave') {
+    var caveBonus = Math.round(envRareBonus(e, s.loc) * 100);
+    if (e.weather === 'mua')
+      return { text: 'Ngoài núi đang mưa, mạch nước trong hang dâng lên. Cá hiếm +' +
+          caveBonus + '% ngay lúc này' +
+          (e.night ? ' — đêm mưa thế này cũng là lúc Mạch Long ra nước xa.' : '.'),
+        action: { kind: 'fish', label: 'Ra câu ngay' }, urgent: true };
+    return { text: 'Trong Hang Nước Ngầm tối và lặng quanh năm; ngày, đêm hay trăng ngoài núi không đổi tỉ lệ cá. Mưa ngoài hang mới làm nước dâng.',
+      action: { kind: 'calendar', label: 'Xem lịch bờ nước' }, urgent: false };
+  }
+  var bonus = Math.round(envRareBonus(e, s.loc) * 100);
   var phase = e.night ? 'ban đêm' : e.dusk ? 'trời chạng vạng' : 'ban ngày';
   var sky = e.weather === 'nang' && e.night ? 'Trời quang' : WEATHER_NAME[e.weather];
   if (e.event && EVENT_INFO[e.event])
@@ -3520,7 +3638,7 @@ function guessCatGame(s, index, now) {
 }
 
 /* ---------- Thư bờ nước ----------
-   Mười hai mốc lớn thật, mỗi mốc một lá thư của một người trong làng.
+   Mười bốn mốc lớn thật (v16 thêm hang/84 loài), mỗi mốc một lá thư.
    ensureLetters chỉ ghi ngày thư TỚI (lúc game lần đầu thấy mốc) chứ
    không bịa ngày đạt mốc cho save cũ; chữ trong thư không nói "hôm
    nay" nên save cũ mở thư muộn vẫn đúng. Không thưởng: thành tựu và
@@ -3530,8 +3648,8 @@ var VILLAGE_LETTERS = [
     title: 'Trăm con cá đầu tiên', milestone: 'Câu 100 con cá',
     body: 'Quán bác dạo này ai cũng nhắc cần thủ mới. Trăm con cá rồi đấy, không còn là khách ghé chơi nữa. Hôm nào rảnh ghé quán, ly nước đầu bác mời.' },
   { id: 'nua-so', key: 'species', target: 36, from: 'Bé Na sổ tay thiên nhiên',
-    title: 'Nửa bờ nước trong sổ', milestone: 'Gặp 36 trong 72 loài',
-    body: 'Sổ của cần thủ đã có nửa bờ nước rồi! Em đối chiếu với sổ tay của em, có mấy loài em còn chưa thấy. Nửa còn lại khó hơn, nhưng em tin là được.' },
+    title: 'Nửa bờ nước trong sổ', milestone: 'Gặp 36 loài cá',
+    body: 'Sổ của cần thủ đã có ba mươi sáu loài rồi! Em đối chiếu với sổ tay của em, có mấy loài em còn chưa thấy. Phần còn lại khó hơn, nhưng em tin là được.' },
   { id: 'huyen-thoai', key: 'legendary', target: 1, from: 'Chị Mây chụp ảnh hồ',
     title: 'Con cá ai cũng kể', milestone: 'Câu cá Huyền Thoại đầu tiên',
     body: 'Cả bờ nước đang kể về con cá huyền thoại của bạn, mỗi người kể một cỡ khác nhau. Chị chỉ tiếc không có mặt lúc đó với máy ảnh. Lần sau nhớ gọi chị.' },
@@ -3557,8 +3675,14 @@ var VILLAGE_LETTERS = [
     title: 'Mâm cơm cả bờ nước', milestone: 'Xong đủ 8 đơn Sổ Khách Quý',
     body: 'Tám đơn lớn, tám nhà, không nhà nào bị bỏ dở. Bà nấu mâm cơm này là để cảm ơn cháu thay cả bờ nước. Ăn nhiều vào, còn câu tiếp.' },
   { id: 'tron-so', key: 'species', target: 72, from: 'Bé Na sổ tay thiên nhiên',
-    title: 'Trọn bảy mươi hai loài', milestone: 'Gặp đủ 72 loài cá',
-    body: 'Đủ 72 loài rồi! Em kiểm tra ba lần, không thiếu con nào. Sổ tay của em từ nay phải ghi thêm một dòng: có một cần thủ đã gặp hết bờ nước.' },
+    title: 'Trọn bảy mươi hai loài', milestone: 'Gặp 72 loài cá',
+    body: 'Bảy mươi hai loài rồi! Em kiểm tra ba lần, đúng từng con một. Sổ tay của em từ nay phải ghi thêm một dòng: có một cần thủ đã đi gần hết bờ nước.' },
+  { id: 'hang-ngam', key: 'level', target: 28, from: 'Ông Hai sửa lưới',
+    title: 'Đường xuống mạch ngầm', milestone: 'Đạt cấp 28, mở Hang Nước Ngầm',
+    body: 'Dưới núi có một mạch nước lạnh, tối quanh năm và sáng bằng tinh thể. Ông chưa xuống bao giờ, chỉ nghe người già kể. Mang đèn, đi thong thả, mưa ngoài núi thì nước trong hang dâng đấy.' },
+  { id: 'tron-so-84', key: 'species', target: 84, from: 'Bé Na sổ tay thiên nhiên',
+    title: 'Tám mươi bốn loài', milestone: 'Gặp đủ 84 loài cá',
+    body: 'Đủ 84 loài, kể cả mười hai loài trong hang sâu! Em phải khâu thêm một tập nữa vào sổ tay mới ghi hết. Từ nay bờ nước và mạch ngầm đều có tên cần thủ.' },
   { id: 'ngan-ca', key: 'caught', target: 1000, from: 'Bác Ba quán nước',
     title: 'Ngàn con cá', milestone: 'Câu 1.000 con cá',
     body: 'Một ngàn con cá. Quán bác treo tên cháu lên vách gỗ rồi, cạnh mấy ông lão làng ngày trước. Ngồi xuống, buổi này nước bác mời.' }
@@ -3632,7 +3756,7 @@ function unreadLetters(s) {
    đó, đồ xịn hơn thì tỉ lệ còn thấp hơn (manh mối một ngày
    còn hậu hơn nhiều cho 3-6 lượt đúng điều kiện), 4 vỏ sò dưới nhịp
    đơn làng/manh mối nên đơn vẫn là nguồn vỏ sò chính. Kỷ vật chỉ là
-   kỷ vật: sáu món theo nơi, rương lặp lại ở nơi đã có kỷ vật bù thêm
+   kỷ vật: một món theo nơi (v16 bảy món), rương lặp lại ở nơi đã có kỷ vật bù thêm
    1 vỏ sò thay vì cho món trùng. Không trần ngày: nhịp của nó là
    chính số lượt câu, không ai phải canh giờ. */
 var TREASURE_MAP = { pieces: 4, pityFish: 14, digFish: 3,
@@ -3643,7 +3767,8 @@ var MAP_KEEPSAKES = [
   { name: 'Gương Sen', desc: 'Gương đồng khắc hoa sen, soi thấy cả mặt hồ.' },
   { name: 'Mỏ Neo Sông', desc: 'Mỏ neo sắt nhỏ của một chiếc thuyền sông ngày trước.' },
   { name: 'Vỏ Ốc Biển', desc: 'Vỏ ốc lớn, áp tai vào vẫn nghe sóng vỗ cầu cảng.' },
-  { name: 'Ngọc Hồ Trăng', desc: 'Viên ngọc lạnh, tối đến tự sáng mờ như trăng non.' }
+  { name: 'Ngọc Hồ Trăng', desc: 'Viên ngọc lạnh, tối đến tự sáng mờ như trăng non.' },
+  { name: 'Tinh Thể Mạch Ngầm', desc: 'Mảnh tinh thể xanh ngọc, cầm trong tay vẫn lạnh như nước hang.' }
 ];
 var TREASURE_HINTS = [
   'Dấu X vẽ cạnh cầu gỗ sau làng.',
@@ -3651,7 +3776,8 @@ var TREASURE_HINTS = [
   'Dấu X ẩn dưới một lá sen lớn.',
   'Dấu X ở khúc sông nước chảy êm.',
   'Dấu X dưới chân cầu cảng gỗ.',
-  'Dấu X nơi trăng soi xuống mặt hồ.'
+  'Dấu X nơi trăng soi xuống mặt hồ.',
+  'Dấu X dưới chùm thạch nhũ phát sáng trong hang.'
 ];
 function treasureMapReward(s, target) {
   var sc = questScale(s);
@@ -3727,7 +3853,7 @@ function noteTreasureMap(s, kind, locIndex, rng) {
 }
 
 /* ---------- 16. Sổ cá thông minh + ghim loài còn thiếu (đợt 15) ----------
-   Sổ cũ đã có sáu nơi, bóng cá/dấu hỏi, độ hiếm, trăng và nút đi đúng
+   Sổ cũ đã có các nơi, bóng cá/dấu hỏi, độ hiếm, trăng và nút đi đúng
    nơi; phần thiếu thật là lọc còn thiếu, gợi ý dùng được và một đích
    dài hạn người chơi tự chọn. Mọi câu gợi ý dưới đây đọc đúng các hệ
    số ĐANG ăn vào rollSpecies/rollCatch, không bịa điều kiện riêng:
@@ -3778,7 +3904,8 @@ function speciesGuide(s, id, env) {
   var featured = v.weekly.featured === sp.loc;
   var clue = v.clue && !v.clue.done && v.clue.sp === sp.id ? v.clue : null;
   var clueNow = !!(clue && clue.loc === sp.loc && clueConditionMet(clue, env));
-  var moon = loc.kind === 'moon', nightSpecies = sp.night && !moon;
+  var moon = loc.kind === 'moon', cave = loc.kind === 'cave',
+    nightSpecies = sp.night && !moon;
   /* Yếu tố đang có lợi THẬT cho chính loài này trong rollSpecies:
      bonus cá hiếm chỉ tính cho Khá trở lên, Thính Cá Lạ chỉ cho loài
      chưa gặp, hệ số đêm riêng chỉ ngoài Hồ Trăng. */
@@ -3791,11 +3918,14 @@ function speciesGuide(s, id, env) {
   if (nightSpecies && env.night)
     add('night', env.event === 'trangtron' ? 'Trăng Tròn' : 'trời tối');
   if (sp.rarity >= 1) {
-    if (env.event === 'muaca') add('event', 'Mưa Cá');
-    else if (env.event === 'trangtron' && !nightSpecies) add('event', 'Trăng Tròn');
-    if (env.weather === 'mua' && env.event !== 'muaca') add('rain', 'trời mưa');
-    else if (env.weather === 'may') add('cloud', 'nhiều mây');
-    if (env.night && !nightSpecies && env.event !== 'trangtron') add('night', 'trời tối');
+    /* v16: yếu tố hang đúng envRareBonus(env, loc) — chỉ mưa/nước dâng,
+       không quảng cáo mây/đêm/trăng dưới núi. */
+    if (env.event === 'muaca') add('event', cave ? 'nước dâng mạnh' : 'Mưa Cá');
+    else if (!cave && env.event === 'trangtron' && !nightSpecies) add('event', 'Trăng Tròn');
+    if (env.weather === 'mua' && env.event !== 'muaca')
+      add('rain', cave ? 'mưa ngoài hang, nước dâng' : 'trời mưa');
+    else if (!cave && env.weather === 'may') add('cloud', 'nhiều mây');
+    if (!cave && env.night && !nightSpecies && env.event !== 'trangtron') add('night', 'trời tối');
     if (featured) add('weekly', 'nơi của tuần lễ');
     if (seasonLoc) add('season-loc', 'nơi đẹp của mùa');
     if (v.buffs.rare > 0) add('rare-buff', 'Bùa Vỏ Sò');
@@ -3811,6 +3941,7 @@ function speciesGuide(s, id, env) {
       ? 'Lúc này đang có lợi: ' + factors.slice(0, 3).map(function (x) {
           return x.label; }).join(' · ') + '.'
     : sp.rarity === 0 ? 'Lúc này câu bình thường là được.'
+      : cave ? 'Lúc này bình thường; mưa ngoài hang làm nước dâng sẽ dễ hơn.'
       : 'Lúc này bình thường; mưa, đêm hay sự kiện sẽ dễ hơn.';
   var sets = COLLECTION_SETS.filter(function (set) {
     return set.kind === 'species' && set.species.indexOf(sp.id) >= 0;
@@ -3819,9 +3950,11 @@ function speciesGuide(s, id, env) {
     return { id: set.id, name: set.name, have: p.have, target: p.target,
       done: p.done, claimed: p.claimed };
   });
-  /* Dòng bộ bỏ Bách Khoa 72 loài (tiến độ đó đã ở đầu sổ) để còn chỗ
+  /* Dòng bộ bỏ hai bộ Bách Khoa (tiến độ đó đã ở đầu sổ) để còn chỗ
      cho bộ của nơi và bộ đêm/Sử Thi/Huyền Thoại thật sự liên quan. */
-  var setText = 'Bộ: ' + sets.filter(function (x) { return x.id !== 'tron72'; })
+  var setText = 'Bộ: ' + sets.filter(function (x) {
+      return x.id !== 'tron72' && x.id !== 'tron84';
+    })
     .map(function (x) { return x.name + ' ' + x.have + '/' + x.target; }).join(' · ');
   var lines = [];
   if (!got && clue)
@@ -3831,8 +3964,14 @@ function speciesGuide(s, id, env) {
     lines.push('Cá đêm: trời tối dễ gặp hơn rõ, Trăng Tròn tốt nhất; ban ngày vẫn gặp được. Lưới Cá Đêm cũng ưu tiên cá đêm gấp 5.');
   else if (moon)
     lines.push('Hồ Trăng loài nào cũng cá đêm nên đêm không ưu tiên riêng loài này.');
+  else if (cave)
+    lines.push('Hang tối quanh năm: ngày, đêm hay trăng không đổi tỉ lệ; mưa ngoài hang làm mạch nước dâng.');
   if (sp.rarity === 0)
     lines.push('Loài Thường: đồ cá hiếm không giúp riêng, cứ câu đều ở đây.');
+  else if (cave)
+    lines.push(sp.rarity === 1
+      ? 'Nước dâng, vùng vàng và đồ cá hiếm giúp thêm một ít.'
+      : 'Nước dâng, vùng vàng và cần/mồi/bùa cá hiếm đều giúp.');
   else if (sp.rarity === 1)
     lines.push('Mưa, đêm, sự kiện, vùng vàng và đồ cá hiếm giúp thêm một ít.');
   else
@@ -3847,7 +3986,7 @@ function speciesGuide(s, id, env) {
       : 'Thính Cá Lạ ở xưởng: loài chưa gặp được ưu tiên gấp 4 so với loài đã gặp.');
   return { species: sp, loc: sp.loc, location: loc, unlocked: unlocked,
     got: got, record: rec, rarity: RARITIES[sp.rarity],
-    pinned: v.pinnedSpecies === sp.id, nightSpecies: nightSpecies, moon: moon,
+    pinned: v.pinnedSpecies === sp.id, nightSpecies: nightSpecies, moon: moon, cave: cave,
     ownSeason: ownSeason, seasonNow: seasonNow, seasonLoc: seasonLoc,
     featured: featured, clue: clue, clueNow: clueNow,
     buffs: { missing: v.buffs.missing || 0, rare: v.buffs.rare || 0 },
@@ -4230,10 +4369,10 @@ function hookQuality(reaction) {
     monsterProgressBonus: id === 'perfect' ? PERFECT_HOOK.monsterProgressBonus : 0 };
 }
 
-/* ---------- Sáu thủy quái ----------
+/* ---------- Bảy thủy quái (v13 sáu con, v16 thêm Mạch Long) ----------
    Mỗi nơi một con, chỉ xuất hiện khi đúng HẾT điều kiện (nơi + vùng
    nước + giờ/thời tiết/sự kiện); sai một điều kiện là 0% thật, không
-   pity, không bảo đảm. Đúng hết: 1,5-2,5% mỗi lượt câu tay tùy con;
+   pity, không bảo đảm. Đúng hết: 1,2-2,5% mỗi lượt câu tay tùy con;
    mồi xịn và ổ cá cộng nhẹ có trần +0,6 điểm phần trăm. Lưới 0% vì
    lưới không đi qua rollCatchCore.
    "Ban ngày" định nghĩa rõ: không đêm và không chạng vạng, tức 7:30-
@@ -4288,7 +4427,22 @@ var MONSTERS = [
     desc: 'Nguyệt Long xuống hồ mỗi đêm trăng tròn, vảy sáng như mặt nước.',
     sizeMin: 300, sizeMax: 470, requiredPower: 3.45, strength: 5.8,
     rewards: { coins: 120000, exp: 2700, shells: 30 },
-    trophy: { id: 'cup-nguyet-long', name: 'Cúp Sừng Nguyệt Long' }, babyName: 'Long Con' }
+    trophy: { id: 'cup-nguyet-long', name: 'Cúp Sừng Nguyệt Long' }, babyName: 'Long Con' },
+  /* v16: khó hơn Nguyệt Long ở mọi trục thật — 1,2% gốc (trần bonus
+     mồi+ổ cá vẫn +0,6 điểm % như sáu con cũ), bậc 6 nên vùng xanh hẹp
+     hơn, requiredPower 4,1. Cần Ánh Trăng nâng hết (lực 4,62, tỉ lệ
+     0,89) vẫn kham được nếu kéo khéo; Cần Mạch Tinh Thể nâng hết
+     (5,46, tỉ lệ 0,75) đưa trận về đúng độ khó Nguyệt Long với đồ cũ.
+     Trận không có rng như cũ: chơi đúng vùng xanh thì dây không tự đứt. */
+  { id: 'mach-long', name: 'Mạch Long', loc: 6, zone: 'far', tier: 6,
+    chance: 0.012, need: { night: true, weather: 'mua' },
+    conditionLabels: { weather: 'Mưa ngoài hang — nước dâng' },
+    conditionText: 'Hang Nước Ngầm · nước xa · ban đêm · mưa ngoài hang, nước dâng',
+    hint: 'Đêm mưa ngoài núi, nước trong hang dâng lên thì quăng thật xa. Tinh thể nào tự sáng dưới mặt nước là sừng của nó.',
+    desc: 'Rồng của mạch nước ngầm, chỉ theo con nước dâng mà lên trong những đêm mưa.',
+    sizeMin: 360, sizeMax: 550, requiredPower: 4.1, strength: 6.4,
+    rewards: { coins: 200000, exp: 3800, shells: 36 },
+    trophy: { id: 'cup-mach-long', name: 'Cúp Sừng Mạch Long' }, babyName: 'Mạch Long Con' }
 ];
 var MONSTER_BY_ID = {};
 MONSTERS.forEach(function (m) { MONSTER_BY_ID[m.id] = m; });
@@ -4314,7 +4468,11 @@ function monsterConditionParts(m, locIndex, env, zoneId) {
   if (m.need.night) parts.push({ id: 'night', label: 'Ban đêm', ok: !!env.night });
   if (m.need.day) parts.push({ id: 'day', label: 'Ban ngày', ok: isDaytime(env) });
   if (m.need.weather) parts.push({ id: 'weather',
-    label: WEATHER_NAME[m.need.weather], ok: env.weather === m.need.weather });
+    /* v16: nhãn riêng khi trời ngoài nơi câu mới là điều kiện thật
+       (mưa ngoài hang), số/điều kiện vẫn đúng một chỗ này. */
+    label: (m.conditionLabels && m.conditionLabels.weather) ||
+      WEATHER_NAME[m.need.weather],
+    ok: env.weather === m.need.weather });
   if (m.need.event) parts.push({ id: 'event',
     label: EVENT_INFO[m.need.event].name, ok: env.event === m.need.event });
   return parts;
@@ -4342,7 +4500,7 @@ function monsterChance(s, locIndex, env, zoneId, opts) {
   var parts = monsterConditionParts(m, locIndex, env, zoneId);
   var met = parts.every(function (p) { return p.ok; });
   var bait = BAITS.filter(function (b) { return b.id === (opts.baitId || s.bait); })[0] || BAITS[0];
-  var baitBonus = bait.rare * 0.006;              // Mồi Bụi Sao: +0,30 điểm %
+  var baitBonus = bait.rare * 0.006;              // Bụi Sao +0,30, Đóm Hang +0,384 điểm %
   var hotBonus = opts.hotspotHit ? 0.004 : 0;     // ổ cá: +0,40 điểm %
   var bonus = Math.min(MONSTER_BONUS_CAP, baitBonus + hotBonus);
   return { monster: m, monsterId: m.id, met: met, conditions: parts,
@@ -4808,7 +4966,7 @@ function monsterBook(s, env) {
 }
 /* Một chỗ để app hỏi bất kỳ con nào trong bể là gì, bán/giống được không.
    Thủy quái con: KHÔNG bán, KHÔNG nhân giống (breedPairs tự bỏ qua vì
-   không phải 72 loài), vẫn ăn/lớn/sinh xu bể/điểm triển lãm như cá. */
+   không phải loài trong sổ), vẫn ăn/lớn/sinh xu bể/điểm triển lãm như cá. */
 function tankFishInfo(f) {
   if (!f) return null;
   if (f.monsterBaby && MONSTER_BY_ID[f.monsterId]) {
@@ -4841,7 +4999,12 @@ function ensureDailyVisitor(s, now) {
     seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
   });
   var rng = seededRng(seed);
-  var open = unlockedLocs(s);
+  /* v16: người làng không xuống hang sâu mỗi ngày — NPC chỉ ghé các
+     nơi trên mặt đất đã mở. Manh mối Mạch Long nằm trong sổ thủy quái
+     và chuyện trời ở hang; đơn làng/tuần/manh mối vẫn kéo vào hang. */
+  var open = unlockedLocs(s).filter(function (i) {
+    return LOCATIONS[i].kind !== 'cave';
+  });
   var loc = rng() < 0.5 ? open[open.length - 1]
     : open[Math.floor(rng() * open.length) % open.length];
   var folk = Math.floor(rng() * VILLAGE_FOLK.length) % VILLAGE_FOLK.length;
@@ -4856,7 +5019,7 @@ function ensureDailyVisitor(s, now) {
     out.shells = 3; out.exp = 60 + loc * 25;
   } else {
     out.kind = 'gift';
-    var r = rng(), pm = LOCATIONS[open[open.length - 1]].priceMul;
+    var r = rng(), pm = questScale(s).coins;   // v16: quà theo nơi cao nhất thật, kể cả hang
     if (r < 0.45) { out.giftKind = 'coins'; out.coins = Math.round((140 + rng() * 120) * pm); }
     else if (r < 0.7) { out.giftKind = 'shells'; out.shells = 3; }
     else {
@@ -4871,7 +5034,8 @@ function ensureDailyVisitor(s, now) {
 }
 function dailyVisitorInfo(s, now) {
   var vis = ensureDailyVisitor(s, now);
-  var folk = VILLAGE_FOLK[vis.folk], m = MONSTERS[vis.loc];
+  var folk = VILLAGE_FOLK[vis.folk];
+  var m = MONSTERS.filter(function (x) { return x.loc === vis.loc; })[0];
   var order = null, gift = null, lines = [folk.greetings[vis.greeting] || folk.greetings[0]];
   if (vis.kind === 'order') {
     var sp = SPECIES_BY_ID[vis.sp];
@@ -5109,7 +5273,19 @@ function deserialize(text, now) {
   base.tank = Object.assign(newState(now).tank, base.tank || {});
   base.upgrades = Object.assign(newState(now).upgrades, base.upgrades || {});
   base.settings = Object.assign(newState(now).settings, base.settings || {});
-  if (!LOCATIONS[base.loc]) base.loc = 0;
+  /* v16: cấp hỏng về miền thật trước mọi xét mở nơi; save hợp lệ giữ
+     nguyên cấp (cấp cao tự mở hang, 27 chưa, 28 mở). Nơi không có thật
+     hoặc chưa mở (save sửa tay đứng trong hang ở cấp thấp) về nơi cao
+     nhất đã mở thay vì câu ở nơi bị khóa. */
+  base.level = isFinite(+base.level) ? clamp(Math.floor(+base.level), 1, 999) : 1;
+  if (!LOCATIONS[base.loc] || !locUnlocked(base, base.loc)) {
+    var openNow = unlockedLocs(base);
+    base.loc = openNow[openNow.length - 1];
+  }
+  Object.keys(UPGRADES).forEach(function (k) {
+    base.upgrades[k] = isFinite(+base.upgrades[k])
+      ? clamp(Math.floor(+base.upgrades[k]), 0, UPGRADES[k].max) : 0;
+  });
   /* Đợt 17 QA: save hỏng SAI KIỂU (giỏ là object, rods null, cá bể là
      chuỗi…) từng làm sập ngay lúc tải, trước cả sanitize của app.
      Ép mọi danh sách/bảng về đúng kiểu rỗng ở đây; save hợp lệ đi qua
@@ -5127,8 +5303,16 @@ function deserialize(text, now) {
   if (!Array.isArray(base.quests.ids)) base.quests.ids = [];
   if (!Array.isArray(base.quests.claimed)) base.quests.claimed = [];
   Object.keys(base.nets).forEach(function (k) {
-    if (!base.nets[k] || typeof base.nets[k] !== 'object') { delete base.nets[k]; return; }
+    /* v16: lưới ở nơi không có thật/chưa mở bị bỏ (trước đây tick một
+       khóa lạ là rollSpecies bể rỗng); lưới hang của save đủ cấp giữ
+       nguyên cá, giờ và chế độ. */
+    if (!LOCATIONS[+k] || String(+k) !== String(k) || !locUnlocked(base, +k) ||
+        !base.nets[k] || typeof base.nets[k] !== 'object') {
+      delete base.nets[k]; return;
+    }
     if (!Array.isArray(base.nets[k].fish)) base.nets[k].fish = [];
+    if (!isFinite(+base.nets[k].since)) base.nets[k].since = now;
+    if (!NET_MODES[base.nets[k].mode]) base.nets[k].mode = 'thuong';
   });
   /* Đợt 18 QA: phần tử hỏng BÊN TRONG danh sách đúng kiểu vẫn sập được
      (cá bể null, sổ loài null, id nhiệm vụ lạ, cá thiếu giá ra NaN).
@@ -5159,6 +5343,39 @@ function deserialize(text, now) {
      có loài của nó nên không bịa ra. */
   v8of(base);
   v13of(base);   /* v13: save cũ bù khối rỗng, khối hỏng dọn từng phần */
+  /* v16: nội dung đã sinh trong save không được chỉ vào nơi chưa mở.
+     Save thật không bao giờ có các trường này (mọi hàm sinh đều lấy
+     unlockedLocs, NPC còn bỏ hang); chỉ save sửa tay/hỏng mới bị dọn,
+     và dọn là sinh lại hợp lệ ở lần ensure kế chứ không kẹt mục tiêu.
+     Tiến độ cá/xu/sổ không đụng tới. */
+  (function () {
+    var v = base.v8;
+    v.orders = v.orders.filter(function (o) {
+      return o && LOCATIONS[o.loc] && locUnlocked(base, o.loc) &&
+        (o.kind !== 'species' || (SPECIES_BY_ID[o.sp] &&
+          SPECIES_BY_ID[o.sp].loc === o.loc)) &&
+        (o.kind !== 'night' || SPECIES.some(function (sp) {
+          return sp.loc === o.loc && sp.night;
+        }));
+    });
+    if (v.clue && (!LOCATIONS[v.clue.loc] || !locUnlocked(base, v.clue.loc) ||
+        SPECIES_BY_ID[v.clue.sp].loc !== v.clue.loc)) v.clue = null;
+    if ((v.weekly.featured >= 0 && (!LOCATIONS[v.weekly.featured] ||
+          !locUnlocked(base, v.weekly.featured))) ||
+        (v.weekly.species && (!SPECIES_BY_ID[v.weekly.species] ||
+          !locUnlocked(base, SPECIES_BY_ID[v.weekly.species].loc))))
+      v.weekly = newV8().weekly;
+    if (v.guests.repeat && v.guests.repeat.slots.some(function (x) {
+          return (x.loc !== undefined && !locUnlocked(base, x.loc)) ||
+            (x.sp && !locUnlocked(base, SPECIES_BY_ID[x.sp].loc));
+        })) v.guests.repeat = null;
+    var w = base.v13;
+    Object.keys(w.hotspots).forEach(function (k) {
+      if (!locUnlocked(base, +k)) delete w.hotspots[k];
+    });
+    if (w.visitor && (!locUnlocked(base, w.visitor.loc) ||
+        LOCATIONS[w.visitor.loc].kind === 'cave')) w.visitor = null;
+  })();
   var held = (base.basket || []).concat(base.tank.fish || []);
   Object.keys(base.nets || {}).forEach(function (k) {
     held = held.concat((base.nets[k] && base.nets[k].fish) || []);

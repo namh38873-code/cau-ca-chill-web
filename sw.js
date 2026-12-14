@@ -24,8 +24,8 @@
    Khi lên version mới: đổi VERSION + ASSET_Q ở đây cùng lúc với
    update.js/index.html/version.json, chạy pwa-precache.js --write
    (thư mục cau-ca-chill-tests) để làm mới danh sách ảnh. */
-var VERSION = 'v15';
-var ASSET_Q = '?v=15';                 /* đúng query art.js/index.html đang dùng */
+var VERSION = 'v16';
+var ASSET_Q = '?v=16';                 /* đúng query art.js/index.html đang dùng */
 var CACHE = 'cau-ca-chill-' + VERSION;
 var NET_TIMEOUT_MS = 4000;            /* mạng treo lâu hơn thì chơi bản trong máy */
 var SHELL = ['index.html', 'manifest.webmanifest',
@@ -344,6 +344,22 @@ var ASSETS = [
   'assets-v13/cat/khan-do-idle.png', 'assets-v13/cat/khan-do-startled.png', 'assets-v13/cat/khan-do-watch.png',
   'assets-v13/cat/khan-xanh-happy.png', 'assets-v13/cat/khan-xanh-idle.png', 'assets-v13/cat/khan-xanh-startled.png',
   'assets-v13/cat/khan-xanh-watch.png', 'assets-v13/cat/vong-chuong-happy.png', 'assets-v13/cat/vong-chuong-idle.png',
-  'assets-v13/cat/vong-chuong-startled.png', 'assets-v13/cat/vong-chuong-watch.png'
+  'assets-v13/cat/vong-chuong-startled.png', 'assets-v13/cat/vong-chuong-watch.png', 'assets-v16/cups/mach-long-cup.png',
+  'assets-v16/env/bg-hang.png', 'assets-v16/env/map-hang.png', 'assets-v16/fish/hang0-golden.png',
+  'assets-v16/fish/hang0-rainbow.png', 'assets-v16/fish/hang0.png', 'assets-v16/fish/hang1-golden.png',
+  'assets-v16/fish/hang1-rainbow.png', 'assets-v16/fish/hang1.png', 'assets-v16/fish/hang10-golden.png',
+  'assets-v16/fish/hang10-rainbow.png', 'assets-v16/fish/hang10.png', 'assets-v16/fish/hang11-golden.png',
+  'assets-v16/fish/hang11-rainbow.png', 'assets-v16/fish/hang11.png', 'assets-v16/fish/hang2-golden.png',
+  'assets-v16/fish/hang2-rainbow.png', 'assets-v16/fish/hang2.png', 'assets-v16/fish/hang3-golden.png',
+  'assets-v16/fish/hang3-rainbow.png', 'assets-v16/fish/hang3.png', 'assets-v16/fish/hang4-golden.png',
+  'assets-v16/fish/hang4-rainbow.png', 'assets-v16/fish/hang4.png', 'assets-v16/fish/hang5-golden.png',
+  'assets-v16/fish/hang5-rainbow.png', 'assets-v16/fish/hang5.png', 'assets-v16/fish/hang6-golden.png',
+  'assets-v16/fish/hang6-rainbow.png', 'assets-v16/fish/hang6.png', 'assets-v16/fish/hang7-golden.png',
+  'assets-v16/fish/hang7-rainbow.png', 'assets-v16/fish/hang7.png', 'assets-v16/fish/hang8-golden.png',
+  'assets-v16/fish/hang8-rainbow.png', 'assets-v16/fish/hang8.png', 'assets-v16/fish/hang9-golden.png',
+  'assets-v16/fish/hang9-rainbow.png', 'assets-v16/fish/hang9.png', 'assets-v16/icons/hang.png',
+  'assets-v16/items/bait-dom.png', 'assets-v16/items/rod-mach.png', 'assets-v16/monsters/mach-long-con.png',
+  'assets-v16/monsters/mach-long.png', 'assets-v16/tank/bg-hang.png', 'assets-v16/tank/nam-den.png',
+  'assets-v16/tank/thach-nhu.png', 'assets-v16/tank/tinh-the-mach.png'
 ];
 /* PRECACHE:END */
