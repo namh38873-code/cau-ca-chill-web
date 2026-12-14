@@ -1694,6 +1694,28 @@ function stepPond(p, dt, ctx) {
       }
     });
   }
+  /* V15: cá nền tản cục bộ khỏi bóng/phao (và cá đang kéo), hồ vẫn
+     đủ 7 nhóm. Chỉ nhóm thật sự chồng vùng mới lặn/bơi tránh. */
+  if (ctx.avoid && ctx.avoid.length) p.slots.forEach(function (slot) {
+    var g = slot.group;
+    if (!g || g.fleeT > 0) return;
+    var hit = null;
+    ctx.avoid.forEach(function (z) {
+      if (hit) return;
+      g.members.forEach(function (mb) {
+        if (hit) return;
+        var b = fishDrawBox(g.sp, mb.size, g.dir, 0.85);
+        var a = { x:g.x + g.heading * mb.ox, y:g.y + mb.dy, w:b.w, h:b.h };
+        if (boxesOverlap(a, z, 30)) hit = z;
+      });
+    });
+    if (hit) {
+      g.fleeT = pondRand(p, 1.2, 1.8);
+      g.fleeDir = g.x < hit.x ? -1 : 1;
+      g.fleeMul = 2.7 * (g.cls === 'large' ? 0.8 : 1);
+      g.fleeY = L.clamp(Math.max(g.baseY + 64, hit.y + hit.h / 2 + 52), 600, 862);
+    }
+  });
   p.slots.forEach(function (slot) {
     if (!slot.group) {
       slot.wait -= dt;
@@ -1733,7 +1755,7 @@ function ensureAmbient() {
   if (ambientLoc === S.loc && pond && pond.loc === S.loc) return;
   ambientLoc = S.loc;
   pond = makePond(S.loc, Math.random,
-    { env: env(), hotspotX: currentHotspot ? castX(currentHotspot.x) : null });
+    { env: env(), hotspotX: currentHotspot ? castX(currentHotspot.x) : null, avoid: activeFishZones() });
   ambient = pondFishViews(pond);
 }
 function updatePond(dt) {
@@ -1767,6 +1789,63 @@ function powerQuality(pw) {
   return d <= 0.055 ? 1 : d <= 0.115 ? 0.45 : 0;
 }
 function zoneShort(id) { return id === 'near' ? 'GẦN' : id === 'far' ? 'XA' : 'GIỮA'; }
+/* V15 — MỘT NGUỒN HIỂN THỊ CHO CÁ THƯỜNG.
+   Cá đã chốt lúc phao rơi quyết luôn loài/biến thể/cỡ vẽ; bóng đen là
+   silhouette chính sprite đó với cùng hộp vẽ (maxH 0,72) như cá lúc
+   kéo. Không còn công thức cỡ bóng riêng, cỡ fight riêng hay clamp
+   làm miệng lệch mồi. Cá lớn/vùng Xa bơi tới từ phía còn chỗ để miệng
+   vẫn chạm đúng mồi và thân còn thấy rõ trong khung. */
+function fishDisplaySize(fish) {
+  var scale = L.clamp(((fish && fish.size) || 0) / 55, 0.32, 2.6);
+  return L.clamp(82 + scale * 58, 92, 226);
+}
+function fishDrawBox(sp, size, dir, maxHRatio) {
+  var m = (sp && A.fishMeta[sp.id]) || [160, 110, [[0.04,0.5],[0.04,0.5],[0.04,0.5]]];
+  var w = size, h = size * m[1] / m[0], maxH = size * (maxHRatio || 0.72);
+  if (h > maxH) { h = maxH; w = h * m[0] / m[1]; }
+  w = Math.max(4, Math.round(w / 2) * 2); h = Math.max(4, Math.round(h / 2) * 2);
+  var mo = m[2][1], mx = (dir || 1) > 0 ? 1 - mo[0] : mo[0];
+  return { w:w, h:h, mouthX:(mx - 0.5) * w, mouthY:(mo[1] - 0.5) * h };
+}
+function boxesOverlap(a, b, pad) {
+  pad = pad || 0;
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + pad &&
+         Math.abs(a.y - b.y) < (a.h + b.h) / 2 + pad;
+}
+function castFishPlan(cast, bobberX) {
+  if (!cast || cast.result.type !== 'fish') return null;
+  var fish = cast.result.fish, sp = L.SPECIES_BY_ID[fish.sp];
+  var size = fishDisplaySize(fish), bait = { x:bobberX, y:WATER_Y + 58 };
+  var boxR = fishDrawBox(sp, size, -1), endRX = bait.x - boxR.mouthX;
+  var dir = endRX + boxR.w / 2 <= 718 ? -1 : 1;   /* phải trước; chật thì từ trái */
+  var box = fishDrawBox(sp, size, dir);
+  return { fish:fish, sp:sp, variant:fish.variant || '', size:size, dir:dir,
+    box:box, bait:bait, end:{ x:bait.x - box.mouthX, y:bait.y - box.mouthY } };
+}
+function activeFishZones() {
+  var f = fishing, zones = [];
+  if ((f.phase === 'waiting' || f.phase === 'bite') && f.cast && f.bobber &&
+      f.cast.result.type === 'fish') {
+    var plan = castFishPlan(f.cast, f.bobber.x), sh = castShadowView();
+    if (sh && sh.kind === 'fish') zones.push(sh);
+    zones.push({ x:plan.end.x, y:plan.end.y, w:plan.box.w, h:plan.box.h, dir:plan.dir });
+    zones.push({ x:f.bobber.x, y:WATER_Y + 34, w:54, h:88 });
+  } else if ((f.phase === 'fight' || f.phase === 'outro') && f.fight &&
+             !f.fight.monsterId && FA.fish) {
+    var sp = L.SPECIES_BY_ID[f.fight.fish.sp], size = fishDisplaySize(f.fight.fish);
+    var b = fishDrawBox(sp, size, FA.fish.dir);
+    zones.push({ x:FA.fish.x, y:FA.fish.y, w:b.w, h:b.h, dir:FA.fish.dir });
+  }
+  return zones;
+}
+function ambientClearOf(list, zones) {
+  if (!zones || !zones.length) return list;
+  return list.filter(function (a) {
+    var b = fishDrawBox(a.sp, a.size, a.dir, 0.85);
+    var box = { x:a.x, y:a.y, w:b.w, h:b.h };
+    return !zones.some(function (z) { return boxesOverlap(box, z, 10); });
+  });
+}
 function castShadowView() {
   var f = fishing, cast = f.cast;
   if (!cast || (f.phase !== 'waiting' && f.phase !== 'bite') || !f.bobber) return null;
@@ -1777,12 +1856,15 @@ function castShadowView() {
      con đang bơi trong hồ (v.pondMonster) quay lại cắn phao. */
   if (sh.kind === 'monster') return null;
   if (sh.kind === 'fish') {
-    var sp = L.SPECIES_BY_ID[sh.sp];
-    var size = L.clamp(82 + sh.scale * 58, 92, 226);
-    var endX = L.clamp(f.bobber.x + size * 0.36, 430, 660);
-    return { kind:'fish', sp:sp, variant:sh.variant, size:size, dir:-1,
-      x: Math.min(690, endX + 180) + (endX - Math.min(690, endX + 180)) * e + Math.sin(T * 2) * 5,
-      y: WATER_Y + 118 - 58 * e + Math.sin(T * 1.8) * 7,
+    var plan = castFishPlan(cast, f.bobber.x);
+    var startX = L.clamp(plan.end.x - plan.dir * 165, 64, 692);
+    var x = startX + (plan.end.x - startX) * e + Math.sin(T * 2) * 5 * (1 - e);
+    var y = WATER_Y + 118 + (plan.end.y - (WATER_Y + 118)) * e +
+      Math.sin(T * 1.8) * 7 * (1 - e);
+    return { kind:'fish', sp:plan.sp, variant:plan.variant, size:plan.size,
+      dir:plan.dir, x:x, y:y, w:plan.box.w, h:plan.box.h,
+      mouthX:x + plan.box.mouthX, mouthY:y + plan.box.mouthY,
+      bait:plan.bait, end:plan.end,
       alpha: (sh.rarity >= 2 ? 0.75 : 0.5) + e * 0.25 };
   }
   var item = sh.kind === 'treasure' ? 'items/treasure'
@@ -1806,7 +1888,7 @@ function makeFightAnim() {
   return { state:'balance', pose:'balance', cat:'watch', stateT:9, cycle:0, dirT:9,
            offsetX:0, offsetY:0, vx:0, rot:0, squash:1, surge:0, cranking:false,
            fish:null, bobber:null, shake:{ x:0, y:0 }, slack:0, amp:1, transitions:0,
-           want:null, wantT:0 };
+           want:null, wantT:0, turn:null };
 }
 var FA = makeFightAnim();
 function fightAmp(f, sp) {
@@ -1861,7 +1943,11 @@ function fightFishTarget(f, state, held, t, originX, surge, amp) {
     : state === 'balance' ? (held ? -1 : 1) : -1;
   var rot = strug ? Math.sin(t * 10.5 + (f.phase || 0)) * 0.20 * amp
     : dir < 0 ? 0.15 + Math.sin(t * 5) * 0.07 : -0.06 + Math.sin(t * 4) * 0.06;
-  return { x: L.clamp(x, 416, 664), y: L.clamp(y, WATER_Y + 12, WATER_Y + 210),
+  /* V15: cá kéo giữ cỡ bóng nên đích phải biết bề ngang thật; cá lớn
+     không lao mất đầu ra mép phải. */
+  var fw = fishDrawBox(L.SPECIES_BY_ID[f.fish.sp], fishDisplaySize(f.fish), dir).w;
+  return { x: L.clamp(x, 416, Math.min(664, 716 - fw / 2)),
+           y: L.clamp(y, WATER_Y + 12, WATER_Y + 210),
            dir: dir, rot: rot, nearU: u };
 }
 function outroFishTarget(o, t, amp) {
@@ -1920,8 +2006,7 @@ function stepFightAnimator(a, ctx, dt) {
   /* cá: surge ra xa khi giãy, giành khoảng cách khi nhả */
   var surgeTo = f.struggling ? 38 * a.amp : held ? -8 : 16;
   a.surge += (surgeTo - a.surge) * (1 - Math.exp(-dt * 3.4));
-  var size = f.monsterId ? (POND_MONSTER_SIZE[f.monsterId] || 438) : L.clamp(96 + (ctx.sp ? ctx.sp.rarity * 15 : 0) +
-    (ctx.sp && ctx.sp.baseSize ? (f.fish.size / ctx.sp.baseSize - 1) * 26 : 0), 88, 178);
+  var size = f.monsterId ? (POND_MONSTER_SIZE[f.monsterId] || 438) : fishDisplaySize(f.fish);
   var target = o && f.monsterId
     ? (function () { var u2 = L.clamp(o.t / o.dur, 0, 1);
         return o.kind === 'caught'
@@ -1931,27 +2016,45 @@ function stepFightAnimator(a, ctx, dt) {
               nearU:0, u:u2, alpha:1 - u2 * 0.45 }; })()
     : o ? outroFishTarget(o, t, a.amp)
     : fightFishTarget(f, a.state, held, t, ctx.originX, a.surge, a.amp);
-  if (!a.fish || dt <= 0) a.fish = { x: target.x, y: target.y, dir: target.dir, rot: target.rot };
+  if (!a.fish || dt <= 0) a.fish = { x: target.x, y: target.y, dir: target.dir, rot: target.rot, turnScale:1 };
   else {
     var fk = 1 - Math.exp(-dt * (o ? 30 : 5.2));    /* outro bám cung bay, fight thì có quán tính */
     var fdx = (target.x - a.fish.x) * fk, fdy = (target.y - a.fish.y) * fk;
-    if (f.monsterId && !o) {
+    if (!o) {
       /* V14 QA: con quái khổng lồ có tốc độ tối đa thật. Không kẹp thì
          lò xo fight kéo nó từ chỗ ngậm mồi sang vị trí giằng co hơn
          60px trong vài khung hình (nhìn như nhảy hình); kẹp 165px/s
          để nó lao ra/lặn xuống thành chuyển động liên tục, cỡ giữ
          nguyên cỡ đang bơi trong hồ ở trên. */
-      var fd = Math.hypot(fdx, fdy), fcap = 165 * dt;
+      var fd = Math.hypot(fdx, fdy), fcap = (f.monsterId ? 165 : 195) * dt;
       if (fd > fcap) { fdx *= fcap / fd; fdy *= fcap / fd; }
     }
     a.fish.x += fdx; a.fish.y += fdy;
     a.fish.rot += (target.rot - a.fish.rot) * (1 - Math.exp(-dt * 10));
-    if (target.dir !== a.fish.dir && (o || a.dirT > 0.38)) { a.fish.dir = target.dir; a.dirT = 0; }
+    if (f.monsterId) {
+      a.fish.turnScale = 1;
+      if (target.dir !== a.fish.dir && (o || a.dirT > 0.38)) { a.fish.dir = target.dir; a.dirT = 0; }
+    } else if (a.turn) {
+      /* Quay đầu thật: thân hẹp dần khi hướng về người xem rồi mở ra
+         phía kia, không lật sprite trong một khung hình. */
+      a.turn.t += dt;
+      var tu = L.clamp(a.turn.t / a.turn.dur, 0, 1);
+      if (tu >= 0.5) a.fish.dir = a.turn.to;
+      a.fish.turnScale = Math.max(0.18, Math.abs(Math.cos(Math.PI * tu)));
+      if (tu >= 1) { a.turn = null; a.fish.turnScale = 1; a.dirT = 0; }
+    } else if (target.dir !== a.fish.dir && (o || a.dirT > 0.38)) {
+      a.turn = { from:a.fish.dir, to:target.dir, t:0, dur:o ? 0.26 : 0.38 };
+      a.fish.turnScale = 1;
+    } else a.fish.turnScale = 1;
   }
   a.fish.size = size; a.fish.nearU = target.nearU; a.fish.alpha = target.alpha === undefined ? 1 : target.alpha;
   a.fish.outroU = target.u || 0;
   /* miệng cá theo hướng + góc xoay — đầu dây phải chạm đúng đây */
-  var mx = a.fish.dir * size * 0.455, my = -size * 0.035, cr = Math.cos(a.fish.rot), sr = Math.sin(a.fish.rot);
+  var mbox = f.monsterId ? null
+    : fishDrawBox(ctx.sp || L.SPECIES_BY_ID[f.fish.sp], size, a.fish.dir);
+  var mx = mbox ? mbox.mouthX * (a.fish.turnScale || 1) : a.fish.dir * size * 0.455;
+  var my = mbox ? mbox.mouthY : -size * 0.035;
+  var cr = Math.cos(a.fish.rot), sr = Math.sin(a.fish.rot);
   a.fish.mouthX = a.fish.x + mx * cr - my * sr;
   a.fish.mouthY = a.fish.y + mx * sr + my * cr;
   /* phao ĐI THEO cá: bị kéo chìm/lệch khi căng, nổi trả lại khi lỏng/thoát */
@@ -1976,7 +2079,8 @@ function fightAnimSnapshot(a, f) {
     transitions: a.transitions,
     fishPos: a.fish ? { x: a.fish.x, y: a.fish.y, dir: a.fish.dir, rot: a.fish.rot,
       size: a.fish.size, mouthX: a.fish.mouthX, mouthY: a.fish.mouthY,
-      nearU: a.fish.nearU, alpha: a.fish.alpha, outroU: a.fish.outroU } : null,
+      nearU: a.fish.nearU, alpha: a.fish.alpha, outroU: a.fish.outroU,
+      turnScale: a.fish.turnScale || 1 } : null,
     bobber: a.bobber,
     tension: f ? f.tension : null, progress: f ? f.progress : null,
     struggling: f ? !!f.struggling : null };
@@ -2083,7 +2187,7 @@ function sceneView() {
       nearU: snap.fishPos.nearU, alpha: snap.fishPos.alpha, state: snap.state,
       struggling: ph === 'fight' && !!f.struggling, tension: f.tension,
       slack: snap.slack, amp: snap.amp, outro: ph === 'outro' ? fishing.outro.kind : null,
-      outroU: snap.fishPos.outroU, waterY: WATER_Y };
+      outroU: snap.fishPos.outroU, turnScale: snap.fishPos.turnScale || 1, waterY: WATER_Y };
     v.bobber = { x: snap.bobber.x, y: snap.bobber.y, ripple: snap.bobber.ripple,
                  bite: ph === 'fight' };
   } else if (fishing.bobber) {
@@ -2094,6 +2198,17 @@ function sceneView() {
       y: ph === 'casting' ? fishing.bobber.y : WATER_Y + 4 + dip,
       ripple: ph !== 'casting', bite: ph === 'bite' };
   }
+  /* Lưới an toàn hình ảnh: cá nền đã tản trong stepPond, con nào còn
+     chồng bóng/phao/cá đang kéo thì không vẽ đè gây nhầm loài. */
+  var clearZones = [];
+  if (v.castShadow && v.castShadow.kind === 'fish') {
+    clearZones.push(v.castShadow);
+    if (fishing.bobber) clearZones.push({ x:fishing.bobber.x, y:WATER_Y + 34, w:54, h:88 });
+  } else if (v.fightFish && !v.fightFish.monsterId) {
+    var fb = fishDrawBox(v.fightFish.sp, v.fightFish.size, v.fightFish.dir);
+    clearZones.push({ x:v.fightFish.x, y:v.fightFish.y, w:fb.w, h:fb.h });
+  }
+  if (clearZones.length) v.ambient = ambientClearOf(ambient, clearZones);
   return v;
 }
 /* Lớp mùa nhẹ trên cảnh câu: một cụm cánh/lá/tuyết phía phải + sương
@@ -2578,6 +2693,7 @@ function releaseCast() {
 function hookFish() {
   var cast = fishing.cast;
   if (!cast) return;
+  var biteShadow = castShadowView();   /* chụp trước khi đổi phase */
   var hook = L.noteHook(S, cast, fishing.timer);
   var res = cast.result; fishing.result = res;
   if (hook.perfect) {
@@ -2600,6 +2716,11 @@ function hookFish() {
     FA.dirT = -1.1;
     pond.monster.mode = 'rest'; pond.monster.biteReady = false;
     pond.monster.approach = null; pond.monster.restT = 18 + Math.random() * 10;
+  } else if (res.type === 'fish' && biteShadow && biteShadow.kind === 'fish') {
+    /* V15: cá thật lộ ra đúng chỗ/hướng/cỡ bóng đen lúc cắn; tốc độ
+       đầu trận bị kẹp và quay đầu phải qua chuyển tiếp ở animator. */
+    FA.fish = { x:biteShadow.x, y:biteShadow.y, dir:biteShadow.dir, rot:0, turnScale:1 };
+    FA.dirT = -0.30;
   }
   stepFightAnimator(FA, fightCtx(), 0.001);
   burst(fishing.bobber.x, WATER_Y, 'drop', res.type === 'monster' ? 38 : 22);
@@ -4657,8 +4778,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v14 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v14', 1]].forEach(function (it, i) {
+  txt('Bản v15 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v15', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -4705,11 +4826,9 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['nav-fish', 'Cá bơi xuyên hồ', 'Cá vào từ ngoài mép, bơi qua cả màn hình rồi đi; đàn nhỏ, con lớn lẻ, đủ tầng nước.'],
-      ['v13/icons/o-ca', 'Một vài con quanh quẩn', 'Có con lững lờ quanh rong đá một hồi, quay qua quay lại rồi mới bơi khỏi hồ.'],
-      ['v13/icons/thuy-quai', 'Thủy quái có mặt thật', 'Đúng nơi, đúng giờ, đúng trời là thấy nó bơi tầng sâu — biết ngay hôm nay có quái hay không.'],
-      ['v13/icons/moc-chuan', 'Cắn vẫn nhờ may mắn', 'Đúng vùng nước mới có cơ hội; trúng thì chính nó quay lại đớp phao, cá nhỏ tản hết.'],
-      ['nav-tank', 'Mọi thứ khác nguyên vẹn', 'Ba vùng nước, ổ cá, khách ghé cầu, bể tự tay và save cũ giữ nguyên.']
+      ['nav-fish', 'Bóng đúng con cá', 'Bóng nào câu lên đúng con đó.'],
+      ['v13/icons/moc-chuan', 'Không nhảy hình', 'Giật cần vẫn cùng chỗ, cùng cỡ.'],
+      ['v13/icons/thuy-quai', 'Thủy quái nguyên vẹn', 'Vẫn bơi thật lại táp mồi.']
     ];
     rows.forEach(function (it, i) {
       var y = 338 + i * 144;
@@ -4789,7 +4908,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v14', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v15', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8222,7 +8341,7 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled, pressed:!!b.pressed }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v14', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); }, version: 'v15', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
@@ -8307,6 +8426,10 @@ window.__game = {
         { env: env(), hotspotX: currentHotspot ? castX(currentHotspot.x) : null });
       ambientLoc = S.loc; ambient = pondFishViews(pond); return pond; },
     ambient:function () { return ambient; }, waterY:WATER_Y },
+  v15: { displaySize:fishDisplaySize, drawBox:fishDrawBox, castPlan:castFishPlan,
+    shadowView:castShadowView, activeZones:activeFishZones,
+    ambientClearOf:ambientClearOf, boxesOverlap:boxesOverlap,
+    updateFightAnim:updateFightAnim },
   dot11: { marketTagText:marketTagText, drawMarketModal:drawMarketModal },
   dot13: { open:openVillage, village:cachedVillage, drop:dropVillageCache,
     action:villageAction },

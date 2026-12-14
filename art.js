@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=14' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=15' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -426,6 +426,7 @@ function fishGeometry(sp, x, y, size, dir, opts, frame) {
   var m = FISH_META[sp.id] || [160, 110, [[0.04,0.5],[0.04,0.5],[0.04,0.5]]];
   var L = size, H = size * m[1] / m[0], maxH = opts.maxH || size * 0.85;
   if (H > maxH) { H = maxH; L = H * m[0] / m[1]; }
+  if (opts.scaleX !== undefined) L *= clamp(opts.scaleX, 0.18, 1);  /* quay đầu v15 */
   L = Math.max(4, snap(L)); H = Math.max(4, snap(H));
   var mo = m[2][frame], mx = (dir || 1) > 0 ? 1 - mo[0] : mo[0];   /* ảnh đầu trái */
   var lx = (mx - 0.5) * L, ly = (mo[1] - 0.5) * H, rot = quantRot(opts.rot);   /* miệng khớp bậc xoay thật */
@@ -443,7 +444,7 @@ function drawFish(c, sp, variant, x, y, size, dir, t, opts) {
   if (!img) return null;
   var frame = opts.still ? 1 : fishFrameIndex(t, opts.phase, opts.frameMs);
   var geo = fishGeometry(sp, x, y, size, dir, opts, frame), L = geo.L, H = geo.H;
-  var src = opts.silhouette ? silhouetteStrip(imgOf('fish/' + sp.id + '.png') || img, sp.id) : img;
+  var src = opts.silhouette ? silhouetteStrip(img, sp.id + (variant ? '-' + variant : '')) : img;
   x = snap(x); y = snap(y);
   /* bóng + lấp lánh ở toạ độ màn hình (không xoay theo cá nên không khử răng cưa) */
   if (!opts.silhouette && !opts.noShadow)
@@ -850,6 +851,7 @@ function drawFightFish(c, v) {
         { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 150 : 210, maxH: f.size * 0.72 })
     : drawFish(c, f.sp, f.variant, f.x, f.y, f.size, f.dir, t,
         { rot: f.rot, alpha: f.alpha, phase: 2.2, frameMs: f.struggling ? 95 : 120,
+          maxH: f.size * 0.72, scaleX: f.turnScale || 1,
           glow: f.outro === 'caught' });
   if (energy > 0.5 || f.outro === 'caught') {       /* giọt splash ô vuông */
     var baseY = f.outro === 'caught' ? Math.min(waterY + 6, f.y + 60) : waterY + 6;
