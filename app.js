@@ -42,6 +42,9 @@ function layerAt(key, x, y, w, h, paint) {
   }), ox, oy);
 }
 var SAVE_KEY = 'cau-ca-chill-v1';
+/* Ngày 2 ủy quyền: bản dự phòng lăn trên cùng máy. Khóa chính giữ nguyên;
+   khóa này chỉ chứa bản tốt gần nhất để khôi phục khi bản chính hỏng/mất. */
+var BACKUP_SAVE_KEY = 'cau-ca-chill-v1-du-phong';
 var params = new URLSearchParams(location.search);
 var SHOT = params.get('shot');
 var INK = '#1b3a46', MUTED = '#58707a', TEAL = '#177a6e', TEAL_D = '#12665c',
@@ -88,10 +91,32 @@ fit();
 var _fitW = 0, _fitH = 0;
 
 /* ---------------- Trạng thái + lưu ---------------- */
-var S, offlineReport = null;
+var S, offlineReport = null, saveNotice = null;
+/* Kiểm tra tối thiểu trước khi tin/ghi một bản save: đúng JSON, là object
+   và có hai số cốt lõi. Hỏng một phần (sai kiểu danh sách...) vẫn để
+   deserialize + sanitize cứu từng mục, không vứt cả tiến trình. */
+function validSaveText(text) {
+  if (!text || typeof text !== 'string') return false;
+  try {
+    var d = JSON.parse(text);
+    return !!d && typeof d === 'object' && !Array.isArray(d) &&
+      isFinite(+d.coins) && isFinite(+d.level);
+  } catch (e) { return false; }
+}
 function load() {
-  var now = Date.now(), text = null;
+  var now = Date.now(), text = null, backupText = null;
   try { text = localStorage.getItem(SAVE_KEY); } catch (e) { /* riêng tư */ }
+  try { backupText = localStorage.getItem(BACKUP_SAVE_KEY); } catch (e) { /* riêng tư */ }
+  if ((!text || !validSaveText(text)) && validSaveText(backupText)) {
+    /* Bản chính hỏng/mất nhưng bản dự phòng còn tốt: chơi tiếp từ bản
+       dự phòng và ghi lại khóa chính ngay (trừ chế độ chụp QA). */
+    saveNotice = text ? 'Bản lưu chính bị hỏng — game đã khôi phục từ bản dự phòng trên máy.'
+                      : 'Game đã khôi phục tiến trình từ bản dự phòng trên máy.';
+    text = backupText;
+    if (!SHOT) { try { localStorage.setItem(SAVE_KEY, text); } catch (e) { /* báo ở lần lưu sau */ } }
+  } else if (text && !validSaveText(text)) {
+    saveNotice = 'Bản lưu cũ bị hỏng và không có bản dự phòng dùng được, nên game bắt đầu lại.';
+  }
   S = L.deserialize(text, now);
   sanitizeSave();
   L.ensureQuests(S, now);
@@ -147,11 +172,36 @@ function sanitizeSave(state) {
   normalizeSettings(st);
   return st;
 }
-var saveTimer = 0;
+var saveTimer = 0, lastBackupRotate = 0, lastSaveWarn = 0;
 function save(now) {
   if (SHOT) return;
   var write = function () {
-    try { localStorage.setItem(SAVE_KEY, L.serialize(S)); } catch (e) { /* đầy bộ nhớ */ }
+    var text = L.serialize(S);
+    if (!validSaveText(text)) return;      /* không ghi đè bản tốt bằng bản hỏng */
+    try {
+      var current = null, nowMs = Date.now();
+      try { current = localStorage.getItem(SAVE_KEY); } catch (e) { /* riêng tư */ }
+      /* Lăn bản dự phòng tối đa 1 lần/phút: bản dự phòng là bản tốt ngay
+         trước lần ghi này, đủ gần mà không nhân đôi mọi lần lưu nhỏ.
+         Bản chính đang hỏng thì tuyệt đối không chép sang dự phòng. */
+      if (current && current !== text && validSaveText(current) &&
+          nowMs - lastBackupRotate > 60000) {
+        try {
+          localStorage.setItem(BACKUP_SAVE_KEY, current);
+          lastBackupRotate = nowMs;
+        } catch (e) { /* dự phòng hỏng không chặn bản chính */ }
+      }
+      localStorage.setItem(SAVE_KEY, text);
+      lastSaveWarn = 0;
+    } catch (e) {
+      /* Đầy quota/riêng tư: không chặn chơi, nhưng không nuốt lặng nữa.
+         Nhắc tối đa 1 lần/phút để không spam toast khi lưu định kỳ. */
+      var t = Date.now();
+      if (t - lastSaveWarn > 60000) {
+        lastSaveWarn = t;
+        toast('Máy không ghi được tiến trình — bộ nhớ trình duyệt có thể đã đầy. Hãy tải file save trong Cài đặt.', CORAL);
+      }
+    }
   };
   if (now) { write(); return; }
   clearTimeout(saveTimer); saveTimer = setTimeout(write, 250);
@@ -4689,7 +4739,7 @@ function parseBackup(text) {
   function arr(v, max) { return Array.isArray(v) && v.length <= max; }
   if (d.version !== 2 || !num(d.coins) || d.coins < 0 || !num(d.level) ||
       d.level < 1 || d.level > 999 || !num(d.exp) || !num(d.loc) ||
-      d.loc < 0 || d.loc > 5 || !num(d.playSeconds) || !num(d.lastTick) ||
+      d.loc < 0 || d.loc >= L.LOCATIONS.length || !num(d.playSeconds) || !num(d.lastTick) ||
       typeof d.rod !== 'string' || typeof d.bait !== 'string' ||
       !arr(d.rods, 40) || !arr(d.basket, 1000) || !arr(d.corner, 60) ||
       !arr(d.claimedAch, 300) || !obj(d.upgrades) || !obj(d.collection) ||
@@ -4833,9 +4883,12 @@ function drawBackupDone(m) {
     var st;
     try { st = prepareImportedSave(JSON.parse(m.before), Date.now()); }
     catch (e) { toast('Không hoàn tác được — bản vừa nhập vẫn an toàn'); return; }
-    try { localStorage.setItem(SAVE_KEY, L.serialize(st)); } catch (e) { /* giữ bản trong bộ nhớ */ }
+    var wrote = true;
+    try { localStorage.setItem(SAVE_KEY, L.serialize(st)); } catch (e) { wrote = false; }
     replaceState(st); screen = 'more'; ui.moreTab = 'caidat'; modal = null;
-    SND.play('paper'); toast('Đã về tiến trình trước khi nhập');
+    SND.play('paper');
+    toast(wrote ? 'Đã về tiến trình trước khi nhập'
+                : 'Đã về bản cũ trong phiên này, nhưng máy chưa ghi được — hãy tải file save.', wrote ? undefined : CORAL);
   }, { color:'#ffffff', textColor:'#c94a4a', size:25 });
   btn(362, 762, 262, 76, 'Chơi tiếp', function () { modal = null; SND.play('tap'); },
     { size:27, icon:'icons/nav-fish', iconSize:58 });
@@ -4847,8 +4900,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v16 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v16', 1]].forEach(function (it, i) {
+  txt('Bản v17 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v17', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -4895,9 +4948,9 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
+      ['nav-tank', 'Save có bản dự phòng', 'Bản chính hỏng thì game tự khôi phục.'],
+      ['fish', 'Manh mối đầu game êm hơn', 'Thưởng cấp 1-2 không nhảy qua mốc đầu.'],
       ['v16/icons/hang', 'Hang Nước Ngầm', 'Nơi mới mở ở cấp 28, dưới núi.'],
-      ['fish', '12 loài hang + Mạch Long', 'Đêm mưa, nước dâng thì nó lên.'],
-      ['v16/items/rod-mach', 'Cần, mồi và bể mới', 'Thêm lưới thứ bảy cho đủ bảy nơi.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -4959,7 +5012,7 @@ function drawMoreSettings() {
   card(UI.margin, by, contentW(), 152);
   drawSettingIcon('save', 68, by + 38);
   txt('Sao lưu tiến trình', 116, by + 34, UI.body, INK, 'left', 900);
-  textIn('Giữ toàn bộ tiến trình trong một file',
+  textIn('Có bản dự phòng trên máy + file chuyển máy',
     116, by + 70, UI.caption, MUTED, 'left', 564, 700);
   btn(36, by + 92, 316, 52, 'Tải file save', function () { downloadBackup(); },
     { color:'#ffffff', textColor:INK, size:22,
@@ -4978,7 +5031,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v16', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v17', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8079,6 +8132,7 @@ function frame(nowMs) {
     modal = { type:'levelup', level: pendingLevel.level, at: T }; pendingLevel = null;
     SND.play('level');
   }
+  if (saveNotice) { toast(saveNotice, TEAL_D); saveNotice = null; }
   watchCoins(dt);
   if (!SHOT) updateFishing(dt);   /* ?shot= đóng băng phase để chụp đúng trạng thái */
   if (!SHOT || window.__ccLive) updateFightAnim(dt);
@@ -8433,7 +8487,9 @@ window.__game = {
   buttons: function () { return buttons.map(function (b) {
     return { label:b.label, x:b.x, y:b.y, w:b.w, h:b.h, disabled:!!b.o.disabled, pressed:!!b.pressed }; }); },
   fishing: function () { return fishing; },
-  save: function () { save(true); }, version: 'v16', assetsReady: function () { return A.assetsReady(); },
+  save: function () { save(true); },
+  saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
+    notice: function () { return saveNotice; } }, version: 'v17', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },

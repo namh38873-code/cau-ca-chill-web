@@ -2439,11 +2439,19 @@ function makeClue(s, rng) {
     : ['dem', 'mua', 'chieu', 'may'];
   var condition = (sp.night && rng() < 0.55) ? 'dem'
     : conds[Math.floor(rng() * conds.length) % conds.length];
+  /* Ngày 2 ủy quyền 60: mô phỏng 20.000 manh mối/cấp cho thấy ở cấp 1
+     thưởng gốc trung vị 538 xu + 140 EXP (42,1% nhảy >=2 cấp chỉ từ
+     thưởng, gần đủ Cần Sợi Thủy Tinh 600 xu) — nhảy qua mốc mua sắm/cấp
+     đầu game. Cấp 1-2 kẹp xu còn một nửa, EXP trần 60/90; vỏ sò giữ
+     nguyên. Từ cấp 3 thưởng gốc đã dưới một cấp nên không đụng. */
+  var early = s.level < 3;
   return { id: 'c' + (++v.clueSeq), sp: sp.id, loc: loc, condition: condition,
     done: false,
-    coins: Math.round(expectedFishPrice(loc, rarity) * [0, 0, 5, 4, 3][rarity]),
+    coins: Math.round(expectedFishPrice(loc, rarity) * [0, 0, 5, 4, 3][rarity] *
+      (early ? 0.5 : 1)),
     shells: [0, 0, 5, 7, 10][rarity],
-    exp: 60 + loc * 30 + rarity * 40 };
+    exp: early ? Math.min(60 + loc * 30 + rarity * 40, s.level === 1 ? 60 : 90)
+               : 60 + loc * 30 + rarity * 40 };
 }
 function ensureClue(s, now, rng) {
   var v = v8of(s), key = dateKey(now || s.lastTick);
