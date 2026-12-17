@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=18' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=19' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -977,7 +977,7 @@ function sceneTint(c, v, waterY) {
 }
 function drawDockAndActors(c, v, waterY) {
   var X = v.x, t = v.t, corner = v.corner || [], env = v.env;
-  var k = clamp(v.h / 824, 0.62, 1);
+  var k = clamp(v.h / 824, 0.62, 1.08);
   var floor = snap(waterY - 16 * k), i;
   function has(id) { return corner.indexOf(id) >= 0; }
   var standAnim = v.anim || (v.phase === 'bite' || v.phase === 'fight' || v.phase === 'outro'
