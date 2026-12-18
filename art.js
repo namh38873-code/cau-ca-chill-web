@@ -14,8 +14,10 @@
 (function () {
 var ACTORS = {"char":{"idle":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"wait":{"fps":1.48,"loop":true,"frames":[{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63},{"file":"char-sit-breathe-3.png","src":"assets-v11/actors/char-sit-breathe-3.png","anchor":[0.4773,0.974],"grip":[0.6065,0.613],"reel":[0.5776,0.6855],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":1.26},{"file":"char-sit-breathe-2.png","src":"assets-v11/actors/char-sit-breathe-2.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6162],"reel":[0.5776,0.6887],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.63}]},"standUp":{"fps":5.56,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.16},{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.2}]},"sitDown":{"fps":4.84,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.14},{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.18},{"file":"char-sit-breathe-1.png","src":"assets-v11/actors/char-sit-breathe-1.png","anchor":[0.4773,0.974],"grip":[0.6065,0.6195],"reel":[0.5776,0.692],"rod_dir":[0.85,-0.527],"rod_behind":false,"duration_s":0.3}]},"cast":{"fps":5.0,"loop":false,"frames":[{"file":"char-ready.png","src":"assets-v11/actors/char-ready.png","anchor":[0.4773,0.974],"grip":[0.7194,0.4526],"reel":[0.6928,0.5289],"rod_dir":[0.781,-0.625],"rod_behind":false,"duration_s":0.12},{"file":"char-cast-back.png","src":"assets-v11/actors/char-cast-back.png","anchor":[0.4773,0.974],"grip":[0.7518,0.3756],"reel":[0.7704,0.4602],"rod_dir":[-0.545,-0.838],"rod_behind":true,"duration_s":0.3},{"file":"char-cast-swing.png","src":"assets-v11/actors/char-cast-swing.png","anchor":[0.4773,0.974],"grip":[0.7443,0.4442],"reel":[0.7345,0.5334],"rod_dir":[0.287,-0.958],"rod_behind":false,"duration_s":0.1},{"file":"char-cast-release.png","src":"assets-v11/actors/char-cast-release.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6208],"reel":[0.7104,0.6866],"rod_dir":[0.935,-0.355],"rod_behind":false,"duration_s":0.28}]},"hook":{"fps":5.45,"loop":false,"frames":[{"file":"char-rise.png","src":"assets-v11/actors/char-rise.png","anchor":[0.4773,0.974],"grip":[0.6173,0.5942],"reel":[0.5893,0.6684],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.1},{"file":"char-hook.png","src":"assets-v11/actors/char-hook.png","anchor":[0.4773,0.974],"grip":[0.7393,0.481],"reel":[0.7207,0.5657],"rod_dir":[0.545,-0.838],"rod_behind":false,"duration_s":0.25},{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.2}]},"pullLight":{"fps":2.22,"loop":true,"frames":[{"file":"char-pull-light-1.png","src":"assets-v11/actors/char-pull-light-1.png","anchor":[0.4773,0.974],"grip":[0.7532,0.4784],"reel":[0.7311,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45},{"file":"char-pull-light-2.png","src":"assets-v11/actors/char-pull-light-2.png","anchor":[0.4773,0.974],"grip":[0.7498,0.4784],"reel":[0.7277,0.5601],"rod_dir":[0.648,-0.762],"rod_behind":false,"duration_s":0.45}]},"pullHard":{"fps":3.33,"loop":true,"frames":[{"file":"char-pull-hard-1.png","src":"assets-v11/actors/char-pull-hard-1.png","anchor":[0.4773,0.974],"grip":[0.7423,0.6027],"reel":[0.7219,0.6858],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3},{"file":"char-pull-hard-2.png","src":"assets-v11/actors/char-pull-hard-2.png","anchor":[0.4773,0.974],"grip":[0.7355,0.6066],"reel":[0.7151,0.6897],"rod_dir":[0.6,-0.8],"rod_behind":false,"duration_s":0.3}]},"balance":{"fps":2.5,"loop":true,"frames":[{"file":"char-balance-1.png","src":"assets-v11/actors/char-balance-1.png","anchor":[0.4773,0.974],"grip":[0.7227,0.6584],"reel":[0.6948,0.7327],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4},{"file":"char-balance-2.png","src":"assets-v11/actors/char-balance-2.png","anchor":[0.4773,0.974],"grip":[0.7193,0.6545],"reel":[0.6914,0.7288],"rod_dir":[0.819,-0.573],"rod_behind":false,"duration_s":0.4}]},"yanked":{"fps":4.0,"loop":true,"frames":[{"file":"char-yanked-1.png","src":"assets-v11/actors/char-yanked-1.png","anchor":[0.4773,0.974],"grip":[0.8261,0.6364],"reel":[0.7935,0.6995],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25},{"file":"char-yanked-2.png","src":"assets-v11/actors/char-yanked-2.png","anchor":[0.4773,0.974],"grip":[0.833,0.6403],"reel":[0.8003,0.7034],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.25}]},"danger":{"fps":5.56,"loop":true,"frames":[{"file":"char-danger-1.png","src":"assets-v11/actors/char-danger-1.png","anchor":[0.4773,0.974],"grip":[0.6286,0.706],"reel":[0.6058,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18},{"file":"char-danger-2.png","src":"assets-v11/actors/char-danger-2.png","anchor":[0.4773,0.974],"grip":[0.632,0.706],"reel":[0.6092,0.7869],"rod_dir":[0.669,-0.743],"rod_behind":false,"duration_s":0.18}]},"win":{"fps":2.5,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-2.png","src":"assets-v11/actors/char-win-2.png","anchor":[0.4773,0.974],"grip":[0.7714,0.239],"reel":[0.7538,0.3243],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.35},{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.5}]},"happy":{"fps":1.67,"loop":false,"frames":[{"file":"char-win-1.png","src":"assets-v11/actors/char-win-1.png","anchor":[0.4773,0.974],"grip":[0.7714,0.2468],"reel":[0.7538,0.3321],"rod_dir":[0.514,-0.857],"rod_behind":false,"duration_s":0.6}]},"snapped":{"fps":2.0,"loop":false,"frames":[{"file":"char-snapped.png","src":"assets-v11/actors/char-snapped.png","anchor":[0.4773,0.974],"grip":[0.7427,0.4242],"reel":[0.7301,0.5123],"rod_dir":[0.371,-0.928],"rod_behind":false,"duration_s":0.3},{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.7}]},"escaped":{"fps":1.25,"loop":false,"frames":[{"file":"char-sad.png","src":"assets-v11/actors/char-sad.png","anchor":[0.4773,0.974],"grip":[0.5837,0.7377],"reel":[0.551,0.8008],"rod_dir":[0.958,-0.287],"rod_behind":false,"duration_s":0.8}]}},"cat":{"idle":{"fps":5,"loop":true,"frames":[{"file":"cat-idle-1.png","anchor":[0.5,0.9474]},{"file":"cat-idle-2.png","anchor":[0.5,0.9474]},{"file":"cat-idle-3.png","anchor":[0.5,0.9474]},{"file":"cat-idle-4.png","anchor":[0.5,0.9474]}]},"watch":{"fps":8,"loop":true,"frames":[{"file":"cat-watch-1.png","anchor":[0.6042,0.9474]},{"file":"cat-watch-2.png","anchor":[0.5,0.9474]},{"file":"cat-watch-3.png","anchor":[0.5,0.9474]},{"file":"cat-watch-4.png","anchor":[0.5208,0.9474]}]},"startled":{"fps":8,"loop":false,"frames":[{"file":"cat-startled-1.png","anchor":[0.5,0.9474]},{"file":"cat-startled-2.png","anchor":[0.5,0.9474]},{"file":"cat-startled-3.png","anchor":[0.4792,0.9474]}]},"happy":{"fps":8,"loop":true,"frames":[{"file":"cat-happy-1.png","anchor":[0.5,0.9474]},{"file":"cat-happy-2.png","anchor":[0.5,0.9474]},{"file":"cat-happy-3.png","anchor":[0.5,0.9474]},{"file":"cat-happy-4.png","anchor":[0.5,0.9474]}]}}};
 var FISH_META = {"ao0":[153,112,[[0.0327,0.5303],[0.0327,0.5079],[0.0327,0.4856]]],"ao1":[152,128,[[0.0329,0.5357],[0.0329,0.5162],[0.0329,0.4966]]],"ao2":[164,112,[[0.0732,0.536],[0.0732,0.5137],[0.0732,0.4914]]],"ao3":[158,112,[[0.0316,0.5361],[0.0316,0.5138],[0.0316,0.4915]]],"ao4":[160,102,[[0.0312,0.5365],[0.0312,0.512],[0.0312,0.4874]]],"ao5":[177,89,[[0.0282,0.5442],[0.0282,0.5161],[0.0282,0.488]]],"ao6":[185,84,[[0.1622,0.5435],[0.1622,0.5137],[0.1622,0.484]]],"ao7":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"ao8":[165,112,[[0.0727,0.5361],[0.0727,0.5138],[0.0727,0.4915]]],"ao9":[180,89,[[0.0278,0.5444],[0.0278,0.5163],[0.0278,0.4882]]],"ao10":[170,114,[[0.0765,0.5358],[0.0765,0.5139],[0.0765,0.492]]],"ao11":[212,128,[[0.1604,0.5401],[0.1604,0.5205],[0.1604,0.501]]],"suoi0":[152,96,[[0.0329,0.5368],[0.0329,0.5108],[0.0329,0.4847]]],"suoi1":[152,86,[[0.0329,0.543],[0.0329,0.5139],[0.0329,0.4849]]],"suoi2":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"suoi3":[155,100,[[0.0323,0.5366],[0.0323,0.5116],[0.0323,0.4866]]],"suoi4":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"suoi5":[156,96,[[0.0321,0.5393],[0.0321,0.5133],[0.0321,0.4872]]],"suoi6":[190,74,[[0.0579,0.5801],[0.0579,0.5262],[0.0579,0.4723]]],"suoi7":[153,110,[[0.0327,0.5348],[0.0327,0.5121],[0.0327,0.4894]]],"suoi8":[158,98,[[0.0316,0.5389],[0.0316,0.5134],[0.0316,0.4879]]],"suoi9":[154,108,[[0.0325,0.5361],[0.0325,0.513],[0.0325,0.4899]]],"suoi10":[162,109,[[0.0309,0.5384],[0.0309,0.5155],[0.0309,0.4925]]],"suoi11":[186,108,[[0.0484,0.543],[0.0484,0.5199],[0.0484,0.4967]]],"hosen0":[146,142,[[0.0342,0.477],[0.0342,0.4593],[0.0342,0.4417]]],"hosen1":[154,104,[[0.0325,0.535],[0.0325,0.511],[0.0325,0.4869]]],"hosen2":[155,126,[[0.0323,0.5287],[0.0323,0.5089],[0.0323,0.4891]]],"hosen3":[171,91,[[0.0292,0.3753],[0.0292,0.3478],[0.0292,0.3204]]],"hosen4":[156,128,[[0.0321,0.5355],[0.0321,0.5159],[0.0321,0.4964]]],"hosen5":[156,103,[[0.0321,0.536],[0.0321,0.5118],[0.0321,0.4875]]],"hosen6":[171,116,[[0.0702,0.5418],[0.0702,0.5203],[0.0702,0.4987]]],"hosen7":[154,105,[[0.0325,0.5271],[0.0325,0.5033],[0.0325,0.4795]]],"hosen8":[160,105,[[0.0312,0.5388],[0.0312,0.515],[0.0312,0.4912]]],"hosen9":[171,109,[[0.0292,0.5384],[0.0292,0.5155],[0.0292,0.4925]]],"hosen10":[179,118,[[0.0782,0.5416],[0.0782,0.5204],[0.0782,0.4992]]],"hosen11":[185,114,[[0.027,0.5338],[0.027,0.5119],[0.027,0.49]]],"song0":[173,100,[[0.0867,0.5364],[0.0867,0.5114],[0.0867,0.4864]]],"song1":[175,102,[[0.1086,0.5363],[0.1086,0.5118],[0.1086,0.4873]]],"song2":[175,100,[[0.0857,0.5366],[0.0857,0.5116],[0.0857,0.4866]]],"song3":[175,96,[[0.1486,0.537],[0.1486,0.511],[0.1486,0.4849]]],"song4":[187,98,[[0.1604,0.5368],[0.1604,0.5113],[0.1604,0.4858]]],"song5":[184,72,[[0.0272,0.5507],[0.0272,0.5159],[0.0272,0.4812]]],"song6":[160,118,[[0.0312,0.5353],[0.0312,0.5142],[0.0312,0.493]]],"song7":[225,75,[[0.16,0.5755],[0.16,0.5223],[0.16,0.4691]]],"song8":[169,124,[[0.0296,0.5351],[0.0296,0.515],[0.0296,0.4948]]],"song9":[201,63,[[0.0249,0.5858],[0.0249,0.5225],[0.0249,0.4592]]],"song10":[198,112,[[0.0859,0.5361],[0.0859,0.5138],[0.0859,0.4915]]],"song11":[234,123,[[0.1453,0.5455],[0.1453,0.5252],[0.1453,0.5048]]],"bien0":[155,98,[[0.0323,0.5368],[0.0323,0.5113],[0.0323,0.4858]]],"bien1":[152,90,[[0.0329,0.5377],[0.0329,0.51],[0.0329,0.4822]]],"bien2":[174,118,[[0.0287,0.532],[0.0287,0.5108],[0.0287,0.4896]]],"bien3":[159,108,[[0.0314,0.539],[0.0314,0.5158],[0.0314,0.4927]]],"bien4":[160,101,[[0.0312,0.5362],[0.0312,0.5114],[0.0312,0.4866]]],"bien5":[153,129,[[0.0327,0.5298],[0.0327,0.5104],[0.0327,0.491]]],"bien6":[185,134,[[0.027,0.5308],[0.027,0.5121],[0.027,0.4934]]],"bien7":[152,101,[[0.0329,0.5362],[0.0329,0.5114],[0.0329,0.4867]]],"bien8":[147,132,[[0.034,0.5132],[0.034,0.4943],[0.034,0.4754]]],"bien9":[186,107,[[0.2043,0.5622],[0.2043,0.5388],[0.2043,0.5154]]],"bien10":[225,120,[[0.2444,0.532],[0.2444,0.5112],[0.2444,0.4903]]],"bien11":[216,148,[[0.0231,0.5299],[0.0231,0.513],[0.0231,0.4962]]],"trang0":[153,108,[[0.0327,0.536],[0.0327,0.5129],[0.0327,0.4897]]],"trang1":[153,108,[[0.0327,0.535],[0.0327,0.5118],[0.0327,0.4887]]],"trang2":[152,104,[[0.0329,0.5354],[0.0329,0.5113],[0.0329,0.4873]]],"trang3":[169,111,[[0.0296,0.5382],[0.0296,0.5156],[0.0296,0.4931]]],"trang4":[155,100,[[0.0323,0.5368],[0.0323,0.5118],[0.0323,0.4868]]],"trang5":[162,112,[[0.0309,0.5424],[0.0309,0.5201],[0.0309,0.4978]]],"trang6":[162,132,[[0.0309,0.5398],[0.0309,0.5209],[0.0309,0.502]]],"trang7":[152,94,[[0.0329,0.542],[0.0329,0.5154],[0.0329,0.4888]]],"trang8":[158,110,[[0.0316,0.5358],[0.0316,0.5131],[0.0316,0.4904]]],"trang9":[174,110,[[0.0287,0.5428],[0.0287,0.5201],[0.0287,0.4973]]],"trang10":[173,109,[[0.0289,0.5383],[0.0289,0.5154],[0.0289,0.4925]]],"trang11":[202,116,[[0.0594,0.5419],[0.0594,0.5203],[0.0594,0.4988]]],"hang0":[152,80,[[0.0329,0.5436],[0.0329,0.5124],[0.0329,0.4811]]],"hang1":[153,104,[[0.0327,0.5349],[0.0327,0.5108],[0.0327,0.4868]]],"hang2":[193,75,[[0.0674,0.5729],[0.0674,0.5197],[0.0674,0.4666]]],"hang3":[159,128,[[0.0314,0.5405],[0.0314,0.521],[0.0314,0.5015]]],"hang4":[156,102,[[0.0321,0.5364],[0.0321,0.5119],[0.0321,0.4874]]],"hang5":[186,102,[[0.2043,0.5595],[0.2043,0.535],[0.2043,0.5105]]],"hang6":[190,84,[[0.1947,0.5433],[0.1947,0.5135],[0.1947,0.4837]]],"hang7":[148,138,[[0.0338,0.5625],[0.0338,0.5444],[0.0338,0.5263]]],"hang8":[157,116,[[0.0318,0.5343],[0.0318,0.5127],[0.0318,0.4912]]],"hang9":[179,71,[[0.0279,0.5567],[0.0279,0.5215],[0.0279,0.4862]]],"hang10":[166,124,[[0.0301,0.535],[0.0301,0.5149],[0.0301,0.4947]]],"hang11":[194,116,[[0.0258,0.5418],[0.0258,0.5202],[0.0258,0.4987]]]};   /* id: [cellW, cellH, mouthFrames[3][x,y]] — đầu sang trái */
-function snap(v) { return Math.round(v / 2) * 2; }
-function even(v, min) { return Math.max(min || 2, snap(v)); }
+/* v25 pixel cứng 100%: 1 pixel art = 4x4px logic (trước 2x2). Mọi
+   sprite/nền/logo/hiệu ứng khóa vào lưới này, không phần nào mịn. */
+function snap(v) { return Math.round(v / 4) * 4; }
+function even(v, min) { return Math.max(min || 4, snap(v)); }
 function alphaStep(a) { return clamp(Math.round(a * 4) / 4, 0, 1); }  /* nhấp nháy theo bậc palette, không mờ liên tục */
 /* ---- Cache lớp tĩnh (đợt 8) ----
    Profile Chromium CPU x4: ~70% thời gian khung là raster canvas —
@@ -54,10 +56,10 @@ var DITHER_PAT = {};
 function dither(c, x, y, w, h, col, level) {
   var key = col + '|' + level;
   if (!DITHER_PAT[key]) {
-    var cv = document.createElement('canvas'); cv.width = cv.height = 4;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 8;
     var g = cv.getContext('2d'); g.fillStyle = col;
     for (var j = 0; j < 2; j++) for (var i = 0; i < 2; i++)
-      if (BAYER[j][i] < level) g.fillRect(i * 2, j * 2, 2, 2);
+      if (BAYER[j][i] < level) g.fillRect(i * 4, j * 4, 4, 4);
     DITHER_PAT[key] = c.createPattern(cv, 'repeat');
   }
   c.fillStyle = DITHER_PAT[key];
@@ -84,8 +86,8 @@ function bands(c, x, y, w, h, colors, horizontal) {
 /* khung bậc thang pixel: góc cắt từng nấc 4px, không bo tròn mịn */
 function rrPath(c, x, y, w, h, r) {
   x = snap(x); y = snap(y); w = snap(w); h = snap(h);
-  r = Math.min(r || 0, 14, w / 2, h / 2);
-  var s = 4, n = Math.max(0, Math.round(r / s)), i;
+  r = Math.min(r || 0, 16, w / 2, h / 2);
+  var s = 8, n = Math.max(0, Math.round(r / s)), i;
   if (!n) { c.rect(x, y, w, h); return; }
   var R = n * s;
   c.moveTo(x + R, y);
@@ -121,38 +123,38 @@ function pxFrame(c, x, y, w, h, r, col, thick) {
 /* đĩa/elip pixel: từng hàng 2px, mép răng cưa đúng lưới */
 function pxEllipseRaw(c, x, y, rx, ry, col, ring) {
   c.fillStyle = col;
-  ry = Math.max(2, snap(ry)); rx = Math.max(2, snap(rx));
-  for (var dy = -ry; dy < ry; dy += 2) {
-    var u = (dy + 1) / ry, half = snap(rx * Math.sqrt(Math.max(0, 1 - u * u)));
-    if (half < 2) continue;
-    var th = rx >= 24 ? 4 : 2;
+  ry = Math.max(4, snap(ry)); rx = Math.max(4, snap(rx));
+  for (var dy = -ry; dy < ry; dy += 4) {
+    var u = (dy + 2) / ry, half = snap(rx * Math.sqrt(Math.max(0, 1 - u * u)));
+    if (half < 4) continue;
+    var th = rx >= 24 ? 8 : 4;
     if (ring && Math.abs(dy) < ry - th) {
-      var inner = snap(Math.max(0, rx - th) * Math.sqrt(Math.max(0, 1 - Math.pow((dy + 1) / Math.max(2, ry - th), 2))));
-      c.fillRect(snap(x) - half, snap(y) + dy, Math.max(2, half - inner), 2);
-      c.fillRect(snap(x) + inner, snap(y) + dy, Math.max(2, half - inner), 2);
-    } else c.fillRect(snap(x) - half, snap(y) + dy, half * 2, 2);
+      var inner = snap(Math.max(0, rx - th) * Math.sqrt(Math.max(0, 1 - Math.pow((dy + 2) / Math.max(4, ry - th), 2))));
+      c.fillRect(snap(x) - half, snap(y) + dy, Math.max(4, half - inner), 4);
+      c.fillRect(snap(x) + inner, snap(y) + dy, Math.max(4, half - inner), 4);
+    } else c.fillRect(snap(x) - half, snap(y) + dy, half * 2, 4);
   }
 }
 function pxEllipse(c, x, y, rx, ry, col, ring) {
-  rx = Math.max(2, snap(rx)); ry = Math.max(2, snap(ry));
+  rx = Math.max(4, snap(rx)); ry = Math.max(4, snap(ry));
   blitLayer(c, cachedLayer('ell|' + rx + '|' + ry + '|' + col + '|' + (ring ? 1 : 0),
     rx * 2, ry * 2,
     function (g) { pxEllipseRaw(g, rx, ry, rx, ry, col, ring); }),
     snap(x) - rx, snap(y) - ry);
 }
 function ditherEllipse(c, x, y, rx, ry, col, level) {
-  ry = Math.max(2, snap(ry)); rx = Math.max(2, snap(rx));
+  ry = Math.max(4, snap(ry)); rx = Math.max(4, snap(rx));
   var ox = snap(x) - rx, oy = snap(y) - ry;
   /* pha Bayer theo tọa độ tuyệt đối (mod 4) nằm trong khóa; render với
      translate ngược gốc nên ô dither trùng đúng đường vẽ cũ */
   blitLayer(c, cachedLayer(
     'dell|' + rx + '|' + ry + '|' + col + '|' + level + '|' +
-      (((ox % 4) + 4) % 4) + '|' + (((oy % 4) + 4) % 4),
+      (((ox % 8) + 8) % 8) + '|' + (((oy % 8) + 8) % 8),
     rx * 2, ry * 2, function (g) {
       g.translate(-ox, -oy);
-      for (var dy = -ry; dy < ry; dy += 2) {
-        var u = (dy + 1) / ry, half = snap(rx * Math.sqrt(Math.max(0, 1 - u * u)));
-        if (half >= 2) dither(g, snap(x) - half, snap(y) + dy, half * 2, 2, col, level);
+      for (var dy = -ry; dy < ry; dy += 4) {
+        var u = (dy + 2) / ry, half = snap(rx * Math.sqrt(Math.max(0, 1 - u * u)));
+        if (half >= 4) dither(g, snap(x) - half, snap(y) + dy, half * 2, 4, col, level);
       }
     }), ox, oy);
 }
@@ -160,24 +162,24 @@ function circ(c, x, y, r, col) { pxEllipse(c, x, y, r, r, col); }
 function ell(c, x, y, rx, ry, col) { pxEllipse(c, x, y, rx, ry, col); }
 /* đoạn thẳng pixel (ô vuông dọc đường) */
 function line(c, x1, y1, x2, y2, col, w) {
-  c.fillStyle = col; w = Math.max(2, snap(w || 2));
-  var d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / Math.max(2, w * 0.75))), i;
+  c.fillStyle = col; w = Math.max(4, snap(w || 4));
+  var d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / Math.max(4, w * 0.75))), i;
   for (i = 0; i <= n; i++)
     c.fillRect(snap(x1 + (x2 - x1) * i / n - w / 2), snap(y1 + (y2 - y1) * i / n - w / 2), w, w);
 }
-function px(c, x, y, s, col) { c.fillStyle = col; s = even(s || 4); c.fillRect(snap(x), snap(y), s, s); }
+function px(c, x, y, s, col) { c.fillStyle = col; s = even(s || 8); c.fillRect(snap(x), snap(y), s, s); }
 function sparkle(c, x, y, s, col) {           /* lấp lánh chữ thập pixel */
-  c.fillStyle = col; x = snap(x); y = snap(y); s = Math.max(4, snap(s));
-  c.fillRect(x - 2, y - s, 4, s * 2); c.fillRect(x - s, y - 2, s * 2, 4);
+  c.fillStyle = col; x = snap(x); y = snap(y); s = Math.max(8, snap(s));
+  c.fillRect(x - 4, y - s, 8, s * 2); c.fillRect(x - s, y - 4, s * 2, 8);
   c.fillRect(x - 4, y - 4, 8, 8);
 }
 function bubble(c, x, y, r, col) {
   pxEllipse(c, x, y, r, r, col || 'rgba(255,255,255,.85)', true);
-  px(c, x - r * 0.45, y - r * 0.45, 2, 'rgba(255,255,255,.95)');
+  px(c, x - r * 0.45, y - r * 0.45, 4, 'rgba(255,255,255,1)');
 }
 function ripple(c, x, y, rx, alpha, col) {
   c.save(); c.globalAlpha = alphaStep(alpha); if (!c.globalAlpha) { c.restore(); return; }
-  pxEllipse(c, x, y, rx, Math.max(4, rx * 0.20), col || '#ffffff', true);
+  pxEllipse(c, x, y, rx, Math.max(8, rx * 0.20), col || '#ffffff', true);
   c.restore();
 }
 
@@ -226,7 +228,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16|assets-v22)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=24' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16|assets-v22)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=25' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -268,7 +270,7 @@ function quantRot(rot) {
   return q * Math.PI / 32;
 }
 function spriteBuffer(src, sx, sy, sw, sh, dw, dh, flip, rot, alpha, shadow) {
-  var nw = Math.max(1, even(dw) / 2), nh = Math.max(1, even(dh) / 2);
+  var nw = Math.max(1, even(dw) / 4), nh = Math.max(1, even(dh) / 4);
   var q = Math.round((rot || 0) / (Math.PI / 32));
   var a = alpha === undefined || alpha >= 0.875 ? 4 : alpha >= 0.625 ? 3 : alpha >= 0.375 ? 2 : alpha >= 0.125 ? 1 : 0;
   if (!a) return null;
@@ -285,6 +287,17 @@ function spriteBuffer(src, sx, sy, sw, sh, dw, dh, flip, rot, alpha, shadow) {
   if (flip) g.scale(-1, 1);
   g.drawImage(src, sx, sy, sw, sh, -nw / 2, -nh / 2, nw, nh);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  /* v25: alpha cứng 0/255 + lượng tử màu 5 bit/kênh — gradient nướng
+     trong tranh nền/logo thành dải màu pixel, mép không còn mờ. */
+  try {
+    var idata = g.getImageData(0, 0, bw, bh), pxd = idata.data;
+    for (var pi = 0; pi < pxd.length; pi += 4) {
+      if (pxd[pi + 3] < 128) { pxd[pi + 3] = 0; continue; }
+      pxd[pi + 3] = 255;
+      pxd[pi] &= 248; pxd[pi + 1] &= 248; pxd[pi + 2] &= 248;
+    }
+    g.putImageData(idata, 0, 0);
+  } catch (e) { /* canvas nhiễm bẩn: giữ nguyên, vẫn nearest */ }
   if (shadow) {   /* silhouette đặc từ alpha cứng của chính sprite, không bóng mờ */
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = '#082634'; g.fillRect(0, 0, bw, bh);
@@ -299,11 +312,11 @@ function spriteBuffer(src, sx, sy, sw, sh, dw, dh, flip, rot, alpha, shadow) {
   /* phóng x2 nearest MỘT lần ở đây: khung sau blit 1:1 thay vì bắt
      raster thu phóng lại nền 720x824 / bản đồ / icon mỗi khung */
   var fin = document.createElement('canvas');
-  fin.width = bw * 2; fin.height = bh * 2;
+  fin.width = bw * 4; fin.height = bh * 4;
   var fg = fin.getContext('2d'); fg.imageSmoothingEnabled = false;
-  fg.drawImage(cv, 0, 0, bw * 2, bh * 2);
-  var entry = PX_CACHE[key] = { cv: fin, w: bw * 2, h: bh * 2 };
-  PX_KEYS.push(key); PX_BYTES += bw * bh * 16;
+  fg.drawImage(cv, 0, 0, bw * 4, bh * 4);
+  var entry = PX_CACHE[key] = { cv: fin, w: bw * 4, h: bh * 4 };
+  PX_KEYS.push(key); PX_BYTES += bw * bh * 64;
   while ((PX_BYTES > 48 * 1024 * 1024 || PX_KEYS.length > 900) && PX_KEYS.length > 1) {
     var k2 = PX_KEYS.shift(), old2 = PX_CACHE[k2];
     if (!old2) continue;
@@ -324,7 +337,7 @@ function drawSprite(c, src, sx, sy, sw, sh, cx, cy, dw, dh, o) {
   if (!buf) return false;
   if (o.shadow) {
     var sh2 = spriteBuffer(src, sx, sy, sw, sh, dw, dh, o.flip, o.rot, o.alpha, true);
-    c.save(); c.globalAlpha = 0.375;
+    c.save(); c.globalAlpha = 0.25;
     blit(c, sh2, cx - buf.w / 2 + 4, cy - buf.h / 2 + 6);
     c.restore();
   }
@@ -335,7 +348,7 @@ function drawSpriteAt(c, src, x, y, dw, dh, o) {
   var buf = spriteBuffer(src, 0, 0, src.naturalWidth || src.width,
                          src.naturalHeight || src.height, dw, dh, o.flip, 0, o.alpha, false);
   if (o.shadow && buf) {
-    c.save(); c.globalAlpha = 0.375;
+    c.save(); c.globalAlpha = 0.25;
     blit(c, spriteBuffer(src, 0, 0, src.naturalWidth || src.width, src.naturalHeight || src.height,
                          dw, dh, o.flip, 0, o.alpha, true), snap(x) + 4, snap(y) + 6);
     c.restore();
@@ -396,14 +409,16 @@ function textureRaw(c, name, x, y, w, h, r, overlay, img) {
   c.fillStyle = base; c.fillRect(x, y, w, h);
   if (img) {
     if (!PATTERNS[name]) {
-      var cv = document.createElement('canvas'); cv.width = cv.height = 256;   /* native 128 x2 */
+      var cv = document.createElement('canvas'); cv.width = cv.height = 256;   /* native 64 x4 */
       var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-      g.drawImage(img, 0, 0, 256, 256);
+      var sm = document.createElement('canvas'); sm.width = sm.height = 64;
+      sm.getContext('2d').drawImage(img, 0, 0, 64, 64);
+      g.drawImage(sm, 0, 0, 256, 256);
       PATTERNS[name] = cv;
     }
     var tile = PATTERNS[name], tx, ty;
     /* v9: texture chỉ còn là vân nhẹ trên màu phẳng, không tranh chữ. */
-    c.globalAlpha = name === 'paper-cream' ? 0.16 : name === 'wood-light' ? 0.30 : 0.22;
+    c.globalAlpha = 0.25;
     for (ty = Math.floor(y / 256) * 256; ty < y + h; ty += 256)
       for (tx = Math.floor(x / 256) * 256; tx < x + w; tx += 256)
         if (tx + 256 > x && ty + 256 > y) c.drawImage(tile, tx, ty);
@@ -1235,7 +1250,7 @@ function drawPondMonster(c, v, waterY) {
   var t = v.t, i;
   drawMonster(c, m.id, m.x, m.y, m.size, m.dir, t,
     { frameMs: m.mode === 'approach' ? 150 : 210, rot: m.rot || 0 });
-  c.save(); c.globalAlpha = m.dark === undefined ? 0.3 : m.dark;
+  c.save(); c.globalAlpha = alphaStep(m.dark === undefined ? 0.25 : m.dark);
   drawMonster(c, m.id, m.x, m.y, m.size, m.dir, t,
     { frameMs: m.mode === 'approach' ? 150 : 210, rot: m.rot || 0,
       silhouette: true, noShadow: true });
