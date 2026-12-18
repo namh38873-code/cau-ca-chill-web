@@ -4999,8 +4999,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v22 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v22', 1]].forEach(function (it, i) {
+  txt('Bản v23 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v23', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5071,7 +5071,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v22';
+var APP_VERSION = 'v23';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5098,11 +5098,31 @@ function fmtBytes(n) {
   return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1).replace('.', ',') + ' MB';
 }
 function openAppUpdate() { modal = { type:'appUpdate', at:T }; }
+var UPDATE_SESSION_KEY = 'cau-ca-chill-update-session-v1';
+var BOOT_SESSION_KEY = 'cau-ca-chill-boot-session-v1';
+function readJsonKey(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function writeJsonKey(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function clearKey(k) { try { localStorage.removeItem(k); } catch (e) {} }
+function persistUpdateSession() {
+  if (!updateLoading.active && !updateLoading.session) return;
+  var info = appUpdate.info || {};
+  writeJsonKey(UPDATE_SESSION_KEY, { startedAt:updateLoading.startedAt, duration:120,
+    status:appUpdate.status, progress:appUpdate.progress, downloaded:appUpdate.downloaded,
+    total:appUpdate.total, readyPending:!!updateLoading.readyPending,
+    info:{ versionCode:+(info.versionCode||0), versionName:info.versionName||'',
+      apkUrl:info.apkUrl||'', sha256:info.sha256||'', size:+(info.size||0),
+      fileName:info.fileName||'', notes:info.notes||'', mandatory:!!info.mandatory } });
+}
+function clearUpdateSession() { updateLoading.session = false; clearKey(UPDATE_SESSION_KEY); }
+function notifyNativeLoading() {
+  try { var b = updateBridge(); if (b && b.setLoadingActive) b.setLoadingActive(loadingActive()); } catch (e) {}
+}
 function handleAppUpdateEvent(ev) {
   if (!ev || !(ev.type || ev.status)) return;
   var type = ev.status || ev.type;
   if (ev.source === 'manual') appUpdate.manual = true;
   if (type === 'available') {
+    if (updateLoading.active) { appUpdate.info = ev.info || ev; persistUpdateSession(); return; }
     appUpdate.info = ev.info || ev;
     appUpdate.currentName = ev.currentVersionName || appUpdate.info.currentVersionName || updateVersionText();
     appUpdate.currentCode = ev.currentVersionCode || appUpdate.info.currentVersionCode || 0;
@@ -5122,70 +5142,132 @@ function handleAppUpdateEvent(ev) {
     appUpdate.status = 'checking';
   } else if (type === 'progress' || type === 'downloading') {
     appUpdate.status = 'downloading';
-    appUpdate.progress = Math.max(0, Math.min(100, +(ev.percent !== undefined ? ev.percent : ev.progress) || 0));
-    appUpdate.downloaded = +ev.downloaded || appUpdate.downloaded;
+    appUpdate.progress = Math.max(appUpdate.progress || 0,
+      Math.max(0, Math.min(100, +(ev.percent !== undefined ? ev.percent : ev.progress) || 0)));
+    appUpdate.downloaded = Math.max(appUpdate.downloaded || 0, +ev.downloaded || 0);
     appUpdate.total = +ev.total || +ev.size || +(appUpdate.info && appUpdate.info.size) || appUpdate.total;
-    if (!modal || modal.type !== 'appUpdate') openAppUpdate();
+    if (updateLoading.active) persistUpdateSession();
+    else if (!modal || modal.type !== 'appUpdate') openAppUpdate();
   } else if (type === 'verifying') {
-    appUpdate.status = 'verifying'; appUpdate.progress = 100;
+    appUpdate.status = 'verifying'; appUpdate.progress = 100; persistUpdateSession();
   } else if (type === 'ready') {
     appUpdate.status = 'ready'; appUpdate.progress = 100;
     if (updateLoading.active) {
+      updateLoading.readyPending = true; syncLoadingClock(); persistUpdateSession();
       if (updateLoading.elapsed >= updateLoading.duration) finishUpdateLoadingToInstall();
-      else updateLoading.readyPending = true;
     } else openAppUpdate();
   } else if (type === 'permission') {
     appUpdate.status = 'permission'; appUpdate.error = ev.message || '';
-    openAppUpdate();
+    updateLoading.active = false; persistUpdateSession(); notifyNativeLoading(); openAppUpdate();
   } else if (type === 'installing') {
-    appUpdate.status = 'installing';
+    appUpdate.status = 'installing'; updateLoading.readyPending = true;
+    persistUpdateSession();
   } else if (type === 'cancelled') {
     appUpdate.status = 'available'; appUpdate.progress = 0;
-    updateLoading.active = false; openAppUpdate();
+    updateLoading.active = false; clearUpdateSession(); notifyNativeLoading(); openAppUpdate();
   } else if (type === 'error') {
     appUpdate.status = 'error';
     appUpdate.error = ev.message || updateErrorText(ev.error);
-    if (updateLoading.active) { updateLoading.active = false; openAppUpdate(); }
+    if (updateLoading.active) { updateLoading.active = false; clearUpdateSession(); notifyNativeLoading(); openAppUpdate(); }
     else if (appUpdate.manual || (modal && modal.type === 'appUpdate')) openAppUpdate();
   }
   appUpdate.manual = false;
 }
-if (window.CCAndroidUpdate && window.CCAndroidUpdate.on)
-  window.CCAndroidUpdate.on(handleAppUpdateEvent);
 
 /* Loading v20 (user sửa sau ảnh HONOR v20): một cảnh pixel liền mạch phủ
    kín chiều cao máy + logo + chữ trạng thái + thanh load %. Không nút/
    HUD/nav/panel. Mở game lần đầu 30s, các lần sau 10s; cập nhật >=120s. */
 var LOADING_FLAG_KEY = 'cau-ca-chill-loading-v1';
-var bootLoading = { active:false, first:false, duration:10, elapsed:0 };
-var updateLoading = { active:false, duration:120, elapsed:0, readyPending:false };
+var bootLoading = { active:false, first:false, duration:10, elapsed:0, startedAt:0 };
+var updateLoading = { active:false, duration:120, elapsed:0, readyPending:false, startedAt:0, session:false };
 function loadingActive() { return bootLoading.active || updateLoading.active; }
+function syncLoadingClock() {
+  var now = Date.now();
+  if (bootLoading.active && bootLoading.startedAt)
+    bootLoading.elapsed = Math.max(bootLoading.elapsed, (now - bootLoading.startedAt) / 1000);
+  if (updateLoading.active && updateLoading.startedAt)
+    updateLoading.elapsed = Math.max(updateLoading.elapsed, (now - updateLoading.startedAt) / 1000);
+}
 function startBootLoading() {
   if (SHOT && SHOT.indexOf('loading') !== 0) return;
-  if (!SHOT && navigator.webdriver && !params.has('ccLoadingTest')) return; /* rig tự động: test loading riêng bằng ccLoadingTest + đồng hồ giả */
+  if (!SHOT && navigator.webdriver && !params.has('ccLoadingTest')) return;
+  if (restoreUpdateSession()) return; /* cập nhật đang dở thắng boot loading */
   var seen = false;
   try { seen = localStorage.getItem(LOADING_FLAG_KEY) === 'seen'; } catch (e) {}
-  bootLoading.first = SHOT === 'loading-first' ? true : SHOT === 'loading' ? false : !seen;
-  bootLoading.duration = bootLoading.first ? 30 : 10;
-  bootLoading.elapsed = SHOT === 'loading-first' ? 12 : SHOT === 'loading' ? 4 : 0;
-  bootLoading.active = true;
+  var saved = SHOT ? null : readJsonKey(BOOT_SESSION_KEY);
+  if (saved && saved.startedAt && saved.duration) {
+    bootLoading.first = !!saved.first; bootLoading.duration = +saved.duration;
+    bootLoading.startedAt = +saved.startedAt; bootLoading.elapsed = 0;
+    syncLoadingClock();
+    if (bootLoading.elapsed >= bootLoading.duration) { finishBootLoading(); return; }
+  } else {
+    bootLoading.first = SHOT === 'loading-first' ? true : SHOT === 'loading' ? false : !seen;
+    bootLoading.duration = bootLoading.first ? 30 : 10;
+    bootLoading.elapsed = SHOT === 'loading-first' ? 12 : SHOT === 'loading' ? 4 : 0;
+    bootLoading.startedAt = Date.now() - bootLoading.elapsed * 1000;
+    if (!SHOT) writeJsonKey(BOOT_SESSION_KEY, { startedAt:bootLoading.startedAt,
+      duration:bootLoading.duration, first:bootLoading.first });
+  }
+  bootLoading.active = true; notifyNativeLoading();
   if (A.v6img) A.v6img('v22/logo-main');
   if (A.preloadFight) A.preloadFight();
 }
 function finishBootLoading() {
-  bootLoading.active = false;
+  bootLoading.active = false; clearKey(BOOT_SESSION_KEY); notifyNativeLoading();
   try { localStorage.setItem(LOADING_FLAG_KEY, 'seen'); } catch (e) {}
 }
 function startUpdateLoading() {
-  updateLoading.active = true; updateLoading.elapsed = 0;
-  updateLoading.readyPending = false; modal = null;
+  var saved = readJsonKey(UPDATE_SESSION_KEY);
+  var code = +((appUpdate.info || {}).versionCode || 0);
+  if (saved && saved.startedAt && +(saved.info || {}).versionCode === code) {
+    updateLoading.startedAt = +saved.startedAt;
+    updateLoading.readyPending = !!saved.readyPending;
+    appUpdate.progress = Math.max(appUpdate.progress || 0, +saved.progress || 0);
+    appUpdate.downloaded = Math.max(appUpdate.downloaded || 0, +saved.downloaded || 0);
+  } else {
+    updateLoading.startedAt = Date.now(); updateLoading.readyPending = false;
+  }
+  updateLoading.active = true; updateLoading.session = true; updateLoading.elapsed = 0;
+  syncLoadingClock(); modal = null; persistUpdateSession(); notifyNativeLoading();
+}
+function restoreUpdateSession() {
+  if (SHOT) return false;
+  var saved = readJsonKey(UPDATE_SESSION_KEY);
+  if (!saved || !saved.startedAt || !saved.info || !saved.info.versionCode) return false;
+  var b = updateBridge(), current = 0;
+  try { current = +(b && b.versionCode) || 0; } catch (e) {}
+  if (current && current >= +saved.info.versionCode) { clearUpdateSession(); return false; }
+  appUpdate.info = saved.info; appUpdate.status = saved.status || 'downloading';
+  appUpdate.progress = +saved.progress || 0; appUpdate.downloaded = +saved.downloaded || 0;
+  appUpdate.total = +saved.total || +saved.info.size || 0;
+  updateLoading.startedAt = +saved.startedAt; updateLoading.readyPending = !!saved.readyPending;
+  updateLoading.active = true; updateLoading.session = true; updateLoading.elapsed = 0;
+  syncLoadingClock(); modal = null; notifyNativeLoading();
+  if (A.v6img) A.v6img('v22/logo-main');
+  /* Native còn trạng thái sẽ replay qua shim; nếu process đã chết thì
+     tải tiếp file .part, đồng hồ/% vẫn giữ nguyên. Đã ready/installing/
+     permission mà đủ 120s thì mở installer ngay, không chờ lại. */
+  setTimeout(function () {
+    if (!updateLoading.active) return;
+    syncLoadingClock();
+    if (updateLoading.readyPending && updateLoading.elapsed >= updateLoading.duration) {
+      finishUpdateLoadingToInstall(); return;
+    }
+    if (appUpdate.status === 'downloading' || appUpdate.status === 'verifying') {
+      var bb = updateBridge();
+      if (bb && bb.download) { var dp = bb.download(appUpdate.info); if (dp && dp.catch) dp.catch(function () {}); }
+    }
+  }, 350);
+  return true;
 }
 function finishUpdateLoadingToInstall() {
-  updateLoading.active = false; updateLoading.readyPending = false;
-  appUpdate.status = 'installing';
+  updateLoading.active = false; updateLoading.readyPending = true;
+  appUpdate.status = 'installing'; persistUpdateSession(); notifyNativeLoading();
   var b = updateBridge();
   if (b && b.install) b.install(); else openAppUpdate();
 }
+if (window.CCAndroidUpdate && window.CCAndroidUpdate.on)
+  window.CCAndroidUpdate.on(handleAppUpdateEvent);
 function loadingProgress() {
   var u = 0;
   if (bootLoading.active) {
@@ -5203,7 +5285,7 @@ function loadingProgress() {
          gian vẫn đẩy thanh tới 95% trong 120s, sau đó tiến dần tới 99%
          theo tải thật — không đứng lâu, không chạm 100% trước khi sẵn sàng. */
       u = Math.max(Math.min(0.95, Math.max(0, timeU) * 0.95),
-                   Math.min(0.99, dlU * 0.99));
+                   Math.min(0.99, dlU));
   }
   return Math.max(0, Math.min(1, u));
 }
@@ -5213,7 +5295,7 @@ function loadingProgress() {
    mẫu 3 bỏ. */
 function drawGameLogo(cx, cy, w) {
   w = snap2(w || 604);
-  var h = snap2(w * 545 / 888);
+  var h = snap2(w * 630 / 915);
   var ok = A.drawImg(c, 'v22/logo-main', cx, cy, w, h, { shadow:true });
   if (!ok) {
     /* Asset đang tải ở khung đầu: giữ chỗ bằng tên game, không để trống. */
@@ -5233,7 +5315,7 @@ function drawLoadingChrome(elapsed) {
   var u = loadingProgress(), pct = Math.floor(u * 100);
   /* Logo neo vùng trời phía trên; trạng thái + thanh + % neo đáy trên
      lớp nước sâu. Chỉ chữ/thanh, không panel/nút/HUD/nav. */
-  drawGameLogo(W / 2, SAFE_T + 208, 620);
+  drawGameLogo(W / 2, SAFE_T + Math.round(H * 0.146), 540);
   var barW = 520, barX = (W - barW) / 2, barY = H - SAFE_B - 118;
   var statusY = barY - 42;
   var st = PF.draw(c, status, W / 2, statusY, UI.label, '#fff3d9', 'center', 900,
@@ -5335,7 +5417,7 @@ function drawAppUpdateModal() {
   } else if (st === 'error') {
     btn(96, 756, 252, 80, 'Thử lại', function () {
       if (appUpdate.info) {
-        var b = updateBridge(); appUpdate.status = 'downloading'; appUpdate.progress = 0; startUpdateLoading();
+        var b = updateBridge(); appUpdate.status = 'downloading'; startUpdateLoading();
         if (b && b.download) { var dp = b.download(appUpdate.info); if (dp && dp.catch) dp.catch(function () {}); }
       } else checkAppUpdate(true);
     }, { size:UI.body, icon:'icons/arrow-up', iconSize:52 });
@@ -5343,7 +5425,7 @@ function drawAppUpdateModal() {
       { color:'#ffffff', textColor:TEAL_D, size:UI.body });
   } else {
     btn(96, 756, 332, 84, 'Cập nhật ngay', function () {
-      var b = updateBridge(); appUpdate.status = 'downloading'; appUpdate.progress = 0; startUpdateLoading();
+      var b = updateBridge(); appUpdate.status = 'downloading'; startUpdateLoading();
       appUpdate.downloaded = 0; appUpdate.total = +info.size || 0;
       if (b && b.download) { var dp2 = b.download(info); if (dp2 && dp2.catch) dp2.catch(function () {}); }
       else { appUpdate.status = 'error'; appUpdate.error = 'Bản này chưa có luồng tải cập nhật.'; }
@@ -5428,7 +5510,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v22', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v23', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8161,7 +8243,7 @@ function drawModal() {
     A.drawAnchored(c, 'prop-bucket', 408, 492, 68, 0.5, 1.0);
     c.restore();
     A.pxFrame(c, 71, 257, W - 142, 334, 27, 'rgba(74,52,28,.85)', 3.5);
-    drawGameLogo(W / 2, 630, 280);
+    drawGameLogo(W / 2, 630, 300);
     textBlock('Câu ' + L.SPECIES.length + ' loài cá ở ' + L.LOCATIONS.length + ' địa điểm và nuôi bể cá cùng mèo Mochi.',
       W / 2, 728, 560, UI.caption, MUTED, 'center', 700);
     [['nav-fish','1 · QUĂNG',['Giữ rồi thả','ở vùng vàng']],
@@ -8547,6 +8629,7 @@ function frame(nowMs) {
   c.imageSmoothingEnabled = false;   /* v6: mọi sprite/nền/texture nearest-neighbor */
   buttons = []; textLog = []; guideTop = null;
   if (loadingActive()) {
+    syncLoadingClock();
     if (bootLoading.active) {
       bootLoading.elapsed += dt;
       if (bootLoading.elapsed >= bootLoading.duration) {
@@ -8917,10 +9000,13 @@ window.__game = {
       elapsed:updateLoading.elapsed, readyPending:updateLoading.readyPending },
     progress:loadingProgress(), percent:Math.floor(loadingProgress() * 100) }; },
   loadingAdvance: function (sec) {
-    if (bootLoading.active) bootLoading.elapsed += +sec || 0;
-    if (updateLoading.active) updateLoading.elapsed += +sec || 0;
+    sec = +sec || 0;
+    if (bootLoading.active) { bootLoading.elapsed += sec; bootLoading.startedAt -= sec * 1000; }
+    if (updateLoading.active) { updateLoading.elapsed += sec; updateLoading.startedAt -= sec * 1000; persistUpdateSession(); }
     return true;
   },
+  updateSession: function () { return readJsonKey(UPDATE_SESSION_KEY); },
+  restoreUpdateSession: restoreUpdateSession,
   modal: function () { return modal && modal.type; }, modalObj: function () { return modal; },
   go: function (s2) { screen = s2; modal = null; },
   buttons: function () { return buttons.map(function (b) {
@@ -8928,7 +9014,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v22', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v23', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
