@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "package": "com.caucachill.game",
-  "versionCode": 2206,
-  "versionName": "v22-test-logo",
-  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v22-test-logo-2206-signed.apk",
-  "sha256": "2f57bf6ccf62ce97626bd4ef794e37cf4dac98c8358ce731fd48bca46ec76d6d",
-  "size": 8550208,
-  "fileName": "cau-ca-chill-v22-test-logo-2206-signed.apk",
-  "notes": "Logo mới, loading có chữ tải dữ liệu và thanh phần trăm.",
+  "versionCode": 2307,
+  "versionName": "v23-test-back-resume",
+  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v23-test-back-resume-2307-signed.apk",
+  "sha256": "e98ede075825fde03c9393b8cf9f3ad340961dda2238986b5a080ddc5a65681c",
+  "size": 9172800,
+  "fileName": "cau-ca-chill-v23-test-back-resume-2307-signed.apk",
+  "notes": "Sửa Back khi cập nhật, logo chuẩn mẫu gốc.",
   "mandatory": false
 }
