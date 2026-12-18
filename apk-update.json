@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "package": "com.caucachill.game",
-  "versionCode": 2307,
-  "versionName": "v23-test-back-resume",
-  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v23-test-back-resume-2307-signed.apk",
-  "sha256": "e98ede075825fde03c9393b8cf9f3ad340961dda2238986b5a080ddc5a65681c",
+  "versionCode": 2408,
+  "versionName": "v24-test-perf",
+  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v24-test-perf-2408-signed.apk",
+  "sha256": "6b3365a117f7b62490dc0a8a7cbf194637aaefbf609a8f23798766f5e64641c4",
   "size": 9172800,
-  "fileName": "cau-ca-chill-v23-test-back-resume-2307-signed.apk",
-  "notes": "Sửa Back khi cập nhật, logo chuẩn mẫu gốc.",
+  "fileName": "cau-ca-chill-v24-test-perf-2408-signed.apk",
+  "notes": "Giảm lag, đồ Mochi cố định, hết chớp xám khi đổi cảnh.",
   "mandatory": false
 }
