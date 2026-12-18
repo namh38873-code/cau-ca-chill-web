@@ -161,7 +161,7 @@ function ell(c, x, y, rx, ry, col) { pxEllipse(c, x, y, rx, ry, col); }
 /* đoạn thẳng pixel (ô vuông dọc đường) */
 function line(c, x1, y1, x2, y2, col, w) {
   c.fillStyle = col; w = Math.max(2, snap(w || 2));
-  var d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / 2)), i;
+  var d = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(d / Math.max(2, w * 0.75))), i;
   for (i = 0; i <= n; i++)
     c.fillRect(snap(x1 + (x2 - x1) * i / n - w / 2), snap(y1 + (y2 - y1) * i / n - w / 2), w, w);
 }
@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16|assets-v22)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=23' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16|assets-v22)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=24' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -513,7 +513,54 @@ var COSMETICS_NOW = { shirt:'ao-teal', hat:'mu-rom', cat:'meo-trong', bobber:'ph
 function setCosmetics(eq) {
   if (!eq) return Object.assign({}, COSMETICS_NOW);
   ['shirt','hat','cat','bobber'].forEach(function (k) { if (eq[k]) COSMETICS_NOW[k] = eq[k]; });
+  preloadCosmetics();
   return Object.assign({}, COSMETICS_NOW);
+}
+/* v24: đồ đã mặc phải CỐ ĐỊNH mọi frame. Trước đây mask áo/mũ và overlay
+   Mochi tải lười: frame nào mask chưa về thì vẽ đồ gốc, frame sau lại đồ
+   mới -> nhấp nháy đồ cũ, nhất là lúc thở đổi frame / mới mua / reload
+   (syncCosmetics cũng chưa gọi lúc boot). Nay tải sẵn toàn bộ mask +
+   overlay của món đang mặc ngay khi set/boot (trong loading 10-30s là
+   xong), recolor sẵn mọi frame người theo combo đang mặc. */
+var COSMETIC_PRELOAD_KEY = '';
+function preloadCosmetics() {
+  var key = COSMETICS_NOW.shirt + '|' + COSMETICS_NOW.hat + '|' + COSMETICS_NOW.cat;
+  if (key === COSMETIC_PRELOAD_KEY) return;
+  COSMETIC_PRELOAD_KEY = key;
+  var files = [], seen = {};
+  Object.keys(ACTORS.char).forEach(function (k) {
+    ACTORS.char[k].frames.forEach(function (f) {
+      if (!seen[f.file]) { seen[f.file] = 1; files.push(f); }
+    });
+  });
+  files.forEach(function (f) { rec('assets-v13/cosmetics/masks/' + f.file); });
+  if (COSMETICS_NOW.cat !== 'meo-trong')
+    ['idle','watch','startled','happy'].forEach(function (st) {
+      rec('assets-v13/cat/' + COSMETICS_NOW.cat + '-' + st + '.png');
+    });
+  if (COSMETICS_NOW.bobber) v6img('v13/floats/' + COSMETICS_NOW.bobber);
+  /* Mask về thì recolor sẵn từng frame theo combo hiện tại (chia nhỏ
+     theo nhịp để không khựng một cục); frame nào chưa kịp vẫn recolor
+     đồng bộ trong charSprite như cũ nên không bao giờ tụt đồ gốc. */
+  var shirt = COSMETICS_NOW.shirt, hat = COSMETICS_NOW.hat, i = 0;
+  (function step() {
+    if (COSMETICS_NOW.shirt !== shirt || COSMETICS_NOW.hat !== hat) return;
+    var n = 0;
+    while (i < files.length && n < 3) {
+      var f = files[i++], img = imgOf(f.src || 'actors/' + f.file);
+      if (img) { charSprite(img, f.file); n++; }
+    }
+    if (i < files.length) setTimeout(step, 30);
+  })();
+}
+function cosmeticsReady() {
+  if (COSMETICS_NOW.cat !== 'meo-trong') {
+    var ok = ['idle','watch','startled','happy'].every(function (st) {
+      return !!imgOf('assets-v13/cat/' + COSMETICS_NOW.cat + '-' + st + '.png');
+    });
+    if (!ok) return false;
+  }
+  return true;
 }
 var SHIRT_PAL = { 'ao-do':{h:4,s:0.62,l_scale:1,l_add:0},
   'ao-vang':{h:44,s:0.8,l_scale:1.12,l_add:0.05},
@@ -780,13 +827,13 @@ function drawRod(c, grip, ctrl, tip, color) {
       px(c, grip.reel.x + 6 * sc, grip.reel.y + 8 * sc, 4, '#26313d');
     }
   }
-  for (i = 0; i <= 44; i++) {                     /* viền tối */
-    u = i / 44; p = quadPoint(grip, ctrl, tip, u);
+  for (i = 0; i <= 30; i++) {                     /* viền tối */
+    u = i / 30; p = quadPoint(grip, ctrl, tip, u);
     var w0 = Math.max(4, snap(10 * (1 - u * 0.72)));
     c.fillStyle = '#26313d'; c.fillRect(snap(p.x - w0 / 2), snap(p.y - w0 / 2) + 2, w0, w0);
   }
-  for (i = 0; i <= 44; i++) {                     /* thân cần + vệt sáng trên-trái */
-    u = i / 44; p = quadPoint(grip, ctrl, tip, u);
+  for (i = 0; i <= 30; i++) {                     /* thân cần + vệt sáng trên-trái */
+    u = i / 30; p = quadPoint(grip, ctrl, tip, u);
     var w = Math.max(2, snap(8 * (1 - u * 0.72)));
     c.fillStyle = color || '#96613a'; c.fillRect(snap(p.x - w / 2), snap(p.y - w / 2), w, w);
     if (w >= 4) { c.fillStyle = 'rgba(255,240,210,.85)'; c.fillRect(snap(p.x - w / 2), snap(p.y - w / 2), 2, 2); }
@@ -804,7 +851,7 @@ function drawLineSeg(c, p0, p1, sag, col, w, vib, t) {
   for (pass = 0; pass < 2; pass++) {
     c.fillStyle = pass ? col : 'rgba(24,48,64,.42)';
     var s = pass ? even(w) : even(w) + 2;
-    var n = Math.max(12, Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 3));
+    var n = Math.max(12, Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 6));
     for (i = 0; i <= n; i++) {
       var u = i / n, q = quadPoint(p0, mid, p1, u);
       var off = Math.sin(u * Math.PI) * Math.sin(t * 71 + u * 19) * vib;
@@ -1140,7 +1187,7 @@ function underwaterLight(c, v, waterY) {
   }
   if (!cave && !env.night && env.weather !== 'mua') {          /* caustic: vệt sáng gãy khúc gần đáy */
     c.fillStyle = moon ? 'rgba(190,215,255,.35)' : 'rgba(255,240,190,.38)';
-    for (i = 0; i < 26; i++) {
+    for (i = 0; i < 16; i++) {
       var cx2 = X + ((hash(i * 19) * W + Math.sin(t * 0.9 + i) * 14 + W) % W);
       var cy2 = Y + H - 16 - hash(i * 7) * 72;
       c.fillRect(snap(cx2), snap(cy2), snap(12 + hash(i * 3) * 26), 2);
@@ -1153,7 +1200,7 @@ function underwaterLight(c, v, waterY) {
 function surfacePolish(c, v, waterY) {
   var X = v.x, W = v.w, env = v.env, t = v.t, i;
   /* bọt mặt nước chạy chậm: vạch trắng 2px so le, cảnh có nhịp mà người/mèo yên */
-  for (i = 0; i < 24; i++) {
+  for (i = 0; i < 16; i++) {
     var fx = X + ((hash(i * 23) * W + t * (7 + hash(i) * 9)) % W);
     c.fillStyle = i % 3 ? 'rgba(255,255,255,.75)' : 'rgba(185,236,228,.80)';
     c.fillRect(snap(fx), snap(waterY) + 2, snap(10 + hash(i * 5) * 30), 2);
@@ -1204,12 +1251,15 @@ function drawPondMonster(c, v, waterY) {
            34 + mp * (m.mode === 'bite' ? 130 : 92), (1 - mp) * 0.85);
   }
 }
+var LAST_SCENE_IMG = null;
 function drawScene(c, v) {
   var X = v.x, Y = v.y, W = v.w, H = v.h, loc = v.loc, env = v.env, t = v.t, i;
   var waterY = snap(Y + H * 214 / 412);                     /* mặt nước y native 214/412 */
   X = snap(X); Y = snap(Y); W = snap(W); H = snap(H);
   c.save(); c.beginPath(); c.rect(X, Y, W, H); c.clip();
   var img = asset(loc.id);
+  if (img) LAST_SCENE_IMG = img;
+  else if (LAST_SCENE_IMG) img = LAST_SCENE_IMG;   /* v24: giữ nền cảnh cũ tới khi nền mới sẵn, không chớp phẳng/xám */
   if (img) {
     /* nền + tint giờ/thời tiết là TĨNH trong một buổi: một lớp cache
        thay nền phủ màn + các dải trong suốt phủ màn mỗi khung. Mọi
@@ -1231,32 +1281,32 @@ function drawScene(c, v) {
   underwaterLight(c, v, waterY);
   skyBirds(c, v, waterY);
   if (loc.kind !== 'cave' && (env.night || loc.kind === 'moon') && env.weather !== 'mua') {
-    for (i = 0; i < 46; i++) {                        /* sao ô vuông */
-      c.save(); c.globalAlpha = alphaStep(0.3 + Math.abs(Math.sin(t * 2 + i * 1.7)) * 0.7);
+    for (i = 0; i < 30; i++) {                        /* sao ô vuông */
+      c.globalAlpha = alphaStep(0.3 + Math.abs(Math.sin(t * 2 + i * 1.7)) * 0.7);
       if (i % 7 === 0) sparkle(c, X + hash(i * 3.1) * W, Y + hash(i * 7.7) * H * 0.34, 7, '#ffffff');
       else px(c, X + hash(i * 3.1) * W, Y + hash(i * 7.7) * H * 0.34, i % 3 ? 2 : 4, '#ffffff');
-      c.restore();
     }
+    c.globalAlpha = 1;
   }
   if (v.pondMonster && v.pondMonster.deep) drawPondMonster(c, v, waterY);
   if (v.ambient) v.ambient.forEach(function (a) {
     drawFish(c, a.sp, '', a.x, a.y, a.size, a.dir, t,
       { phase: a.phase, frameMs: 170, alpha: env.night && loc.kind !== 'moon' && loc.kind !== 'cave' ? 0.88 : 1 });
   });
-  for (i = 0; i < 18; i++) {                          /* bọt pixel */
+  for (i = 0; i < 10; i++) {                          /* bọt pixel */
     var speed = 20 + hash(i * 3) * 34;
     bubble(c, X + hash(i * 17) * W + Math.sin(t * 2 + i) * 7,
            Y + H - ((t * speed + hash(i * 9) * H) % (H * 0.44)), 3 + hash(i) * 5);
   }
   /* sóng code tiết chế: vạch pixel ngắn DƯỚI mặt nước nền, không đè dải y214 */
-  for (i = 0; i < 22; i++) {
+  for (i = 0; i < 14; i++) {
     var wx = X + ((hash(i * 23) * W + t * (10 + hash(i) * 16)) % W);
     var wy = waterY + 18 + hash(i * 7) * 110, wl = snap(16 + hash(i * 3) * 42);
-    c.save(); c.globalAlpha = alphaStep(0.16 + Math.abs(Math.sin(t * 1.9 + i * 2.1)) * 0.5);
+    c.globalAlpha = alphaStep(0.16 + Math.abs(Math.sin(t * 1.9 + i * 2.1)) * 0.5);
     c.fillStyle = '#ffffff'; c.fillRect(snap(wx), snap(wy), wl, 4);
     c.fillRect(snap(wx + wl * 0.3), snap(wy) + 6, snap(wl * 0.4), 2);
-    c.restore();
   }
+  c.globalAlpha = 1;
   var reflX = X + W * (loc.kind === 'moon' ? 0.84 : env.night ? 0.84 : 0.80);
   if (loc.kind !== 'cave' && (env.night || env.dusk || loc.kind === 'moon')) {
     c.fillStyle = env.dusk && loc.kind !== 'moon' ? 'rgba(255,175,95,.50)' : 'rgba(225,235,255,.30)';
@@ -1266,14 +1316,14 @@ function drawScene(c, v) {
     }
   }
   if (loc.kind !== 'cave' && (env.night || loc.kind === 'moon')) {
-    for (i = 0; i < 20; i++) {                        /* đom đóm ô vuông 2 lớp */
+    for (i = 0; i < 12; i++) {                        /* đom đóm ô vuông 2 lớp */
       var fx = X + hash(i * 29) * W + Math.sin(t * 0.8 + i * 3) * 36;
       var fy = waterY - 20 - hash(i * 11) * H * 0.26 + Math.cos(t * 1.1 + i) * 17;
-      c.save(); c.globalAlpha = alphaStep(0.25 + Math.abs(Math.sin(t * 2.4 + i * 2.7)) * 0.75);
+      c.globalAlpha = alphaStep(0.25 + Math.abs(Math.sin(t * 2.4 + i * 2.7)) * 0.75);
       px(c, fx - 6, fy - 6, 12, 'rgba(255,240,150,.30)'); px(c, fx - 2, fy - 2, 6, '#fff0a0');
-      c.restore();
     }
   }
+  c.globalAlpha = 1;
   if (v.pondMonster && !v.pondMonster.deep) drawPondMonster(c, v, waterY);
   surfacePolish(c, v, waterY);
   if (v.hotspot) {   /* ổ cá: vòng sóng + bọt thật tại tọa độ logic */
@@ -1336,7 +1386,7 @@ function drawScene(c, v) {
       }
     }
   } else if (env.weather === 'mua') {
-    for (i = 0; i < 100; i++) {                       /* mưa: vạch pixel xiên cứng */
+    for (i = 0; i < 64; i++) {                       /* mưa: vạch pixel xiên cứng */
       var rxx = X + ((hash(i * 31) * (W + 170) + t * 145) % (W + 170)) - 85;
       var ryy = Y + ((hash(i * 13) * H * 0.62 + t * 680) % (H * 0.62));
       line(c, rxx, ryy, rxx - 8, ryy + 24, i % 4 ? 'rgba(215,240,255,.70)' : '#ffffff', 2);
@@ -1789,7 +1839,7 @@ function drawPxBar(c, x, y, w, h, u, col, back) {
 function requested() { return Object.keys(IMGS); }
 window.CCArt = { rr: rr, circ: circ, ell: ell, line: line, grad: grad, bands: bands, shade: shade,
   hash: hash, snap: snap, px: px, sparkle: sparkle, bubble: bubble, ripple: ripple, pxEllipse: pxEllipse,
-  drawFish: drawFish, drawMonster: drawMonster, drawNPC: drawNPC, setCosmetics: setCosmetics, monsterMeta: MONSTER_META, tankItemDefault: tankItemDefault, drawCat: drawCat, drawCharacter: drawCharacter, drawScene: drawScene,
+  drawFish: drawFish, drawMonster: drawMonster, drawNPC: drawNPC, setCosmetics: setCosmetics, preloadCosmetics: preloadCosmetics, cosmeticsReady: cosmeticsReady, cosmeticsNow: function () { return Object.assign({}, COSMETICS_NOW); }, monsterMeta: MONSTER_META, tankItemDefault: tankItemDefault, drawCat: drawCat, drawCharacter: drawCharacter, drawScene: drawScene,
   drawTank: drawTank, tankLargeLayout: tankLargeLayout, asset: asset, drawCover: drawCover,
   locBadge: locBadge, cupArt: cupArt, rodArt: rodArt, baitArt: baitArt, resolve: resolve,
   pxFrame: pxFrame, ditherEllipse: ditherEllipse, pxRect: pxRect, dither: dither, alphaStep: alphaStep, quantRot: quantRot,

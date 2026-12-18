@@ -6,7 +6,7 @@
 (function () {
 var W = 720, BASE_H = 1280, H = BASE_H, NAV_Y = 1152, HUD_H = 104;
 var SCENE_H = 824, WATER_Y = 532, EXTRA_H = 0, SAFE_T = 0, SAFE_B = 0, RENDER_SCALE = 1;
-var canvas = document.getElementById('game'), c = canvas.getContext('2d');
+var canvas = document.getElementById('game'), c = canvas.getContext('2d', { alpha:false, desynchronized:true });
 var A = window.CCArt, L = window.CC, SND = window.CCAudio, PF = window.CCPixelFont;
 /* Lưới pixel duy nhất: mọi hình chữ nhật của app khóa hai đầu vào lưới
    2px (1 pixel art = 2x2px logic). Khung bo dùng A.rr/A.pxFrame (tự
@@ -118,9 +118,19 @@ function fit() {
   /* Backing theo pixel vật lý thật (HONOR 1224x2700, CSS 612x1350,
      DPR 2 -> scale 1,7). v20 để backing 720 rồi compositor phóng
      1,7 lần nên font bitmap/sprite mờ và không đều trên WebView. */
-  RENDER_SCALE = Math.max(1, Math.min(1.8, scale * (window.devicePixelRatio || 1)));
+  /* v24: trần 1,5 thay 1,7-1,8. HONOR 1224x2700 (3,3MP) là nguồn lag
+     chính: mọi blit phủ màn bị phóng 1,7 lần. 1,5 cho canvas
+     1080x2376 (-22% pixel) và đúng 3px thiết bị cho 1 pixel art
+     (2px logic) nên vẫn nét nguyên, không nhoè như backing 720 cũ. */
+  RENDER_SCALE = Math.max(1, Math.min(1.5, scale * (window.devicePixelRatio || 1)));
   var bw = Math.round(W * RENDER_SCALE), bh = Math.round(H * RENDER_SCALE);
-  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw; canvas.height = bh;
+    /* Đổi kích thước canvas xoá trắng khung: tô ngay màu cảnh để
+       compositor không kịp trình một khung xám/trong khi xoay/resume. */
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a3345';
+    c.fillRect(0, 0, bw, bh);
+  }
   canvas.style.width = Math.max(1, Math.floor(W * scale)) + 'px';
   canvas.style.height = Math.max(1, Math.floor(H * scale)) + 'px';
   if (H !== oldH && typeof pond !== 'undefined' && pond) {
@@ -262,6 +272,7 @@ function save(now) {
 }
 load();
 SND.setSettings(S.settings);
+syncCosmeticsBoot();
 /* V6: tải + giải mã 56 frame nhân vật/mèo NGAY lúc khởi động, đúng một lần ở
    đây (art.js cũng tự preload; startPower() còn chặn quăng tới khi đủ frame
    nên nhân vật không bao giờ tụt về sprite ngồi giữa lúc kéo cá). */
@@ -297,6 +308,7 @@ var ambient = [], ambientLoc = -1;
 var currentHotspot = null, shotEnv = null, tankMode = null, tankDrag = null;
 var tankPellets = [], tankFinger = null, tankFeedAt = 0, monsterMusic = false;
 function syncCosmetics() { if (A.setCosmetics) A.setCosmetics(L.equippedCosmetics(S)); }
+function syncCosmeticsBoot() { syncCosmetics(); }   /* v24: mặc đúng đồ từ frame đầu sau reload, không đợi vào shop/cảnh */
 function setMonsterMusic(on) {
   monsterMusic = !!on;
   if (SND.setScene) SND.setScene({ loc:S.loc, screen:screen, env:env(), monster:monsterMusic });
@@ -4999,8 +5011,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v23 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v23', 1]].forEach(function (it, i) {
+  txt('Bản v24 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v24', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5071,7 +5083,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v23';
+var APP_VERSION = 'v24';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5327,10 +5339,16 @@ function drawLoadingChrome(elapsed) {
     { outline:'#0b2c3d', shadow:{ color:'rgba(5,24,36,.9)', x:2, y:2 } });
   logText(pctText, W / 2, barY + 58, UI.body, 'center', pr.width, false);
 }
+var loadingLocIdx = 0;
 function drawLoadingScene(elapsed) {
   var locs = L.LOCATIONS; elapsed = isFinite(elapsed) ? Math.max(0, elapsed) : 0;
-  var idx = Math.floor(elapsed / 7.5) % locs.length;
-  var loc = locs[idx], phase = Math.floor(elapsed / 7.5) % 3;
+  var wantIdx = Math.floor(elapsed / 7.5) % locs.length;
+  /* v24: chỉ đổi cảnh loading khi nền địa điểm mới đã tải xong; chưa
+     xong thì giữ nguyên cảnh cũ (trước đây nền chưa về là tô phẳng
+     chớp một nhịp mỗi 7,5s). Tải trước nền kế tiếp trong lúc chờ. */
+  locs.forEach(function (l) { A.asset(l.id); });
+  if (A.asset(locs[wantIdx].id)) loadingLocIdx = wantIdx;
+  var idx = loadingLocIdx, loc = locs[idx], phase = Math.floor(elapsed / 7.5) % 3;
   var e = { hour: phase === 0 ? 10 : phase === 1 ? 18 : 21,
     night: phase === 2, dusk: phase === 1, weather:'nang', event:null };
   /* v20: cảnh phủ TOÀN BỘ chiều cao backing. v20 chỉ vẽ 72% rồi nối
@@ -5510,7 +5528,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v23', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v24', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8589,8 +8607,13 @@ function frame(nowMs) {
      cá) luôn chạy trọn tốc độ màn hình; dt của khung được vẽ vẫn là
      thời gian thật nên game không chậm lại, chỉ vẽ thưa hơn. */
   var critical = fishing.phase === 'power' || fishing.phase === 'bite' ||
-                 fishing.phase === 'fight';
-  frameStats.capped = !!S.settings.battery && !SHOT && !critical;
+                 fishing.phase === 'fight' || fishing.phase === 'casting';
+  /* v24: màn tĩnh/phụ + loading + chờ cá vẽ 30fps là đủ mượt cho pixel
+     art (cá bơi/bọt/thanh % không cần 60), giảm nửa tải raster trên
+     máy thật. Khoảnh khắc phản xạ (lấy lực/cắn/kéo/quăng) vẫn 60fps.
+     Chạm vẫn ăn ngay vì handler độc lập với vòng vẽ. */
+  var calm = !critical && !modal && !transition && !particles.length;
+  frameStats.capped = (!!S.settings.battery || calm) && !SHOT && !critical;
   if (frameStats.capped && nowMs - last < 31) { frameStats.skipped++; return; }
   frameStats.rendered++;
   syncScene();
@@ -8627,7 +8650,7 @@ function frame(nowMs) {
   if (!frozenShot || window.__ccLive) updatePond(dt);   /* v14 hồ sống, dt đã kẹp 0,05s */
   c.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);   /* tọa độ logic 720xH, raster ở pixel vật lý */
   c.imageSmoothingEnabled = false;   /* v6: mọi sprite/nền/texture nearest-neighbor */
-  buttons = []; textLog = []; guideTop = null;
+  buttons.length = 0; textLog.length = 0; guideTop = null;
   if (loadingActive()) {
     syncLoadingClock();
     if (bootLoading.active) {
@@ -9014,7 +9037,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v23', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v24', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
