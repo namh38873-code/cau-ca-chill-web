@@ -24,8 +24,8 @@
    Khi lên version mới: đổi VERSION + ASSET_Q ở đây cùng lúc với
    update.js/index.html/version.json, chạy pwa-precache.js --write
    (thư mục cau-ca-chill-tests) để làm mới danh sách ảnh. */
-var VERSION = 'v21';
-var ASSET_Q = '?v=21';                 /* đúng query art.js/index.html đang dùng */
+var VERSION = 'v22';
+var ASSET_Q = '?v=22';                 /* đúng query art.js/index.html đang dùng */
 var CACHE = 'cau-ca-chill-' + VERSION;
 var NET_TIMEOUT_MS = 4000;            /* mạng treo lâu hơn thì chơi bản trong máy */
 var SHELL = ['index.html', 'manifest.webmanifest',
@@ -360,6 +360,6 @@ var ASSETS = [
   'assets-v16/fish/hang9-rainbow.png', 'assets-v16/fish/hang9.png', 'assets-v16/icons/hang.png',
   'assets-v16/items/bait-dom.png', 'assets-v16/items/rod-mach.png', 'assets-v16/monsters/mach-long-con.png',
   'assets-v16/monsters/mach-long.png', 'assets-v16/tank/bg-hang.png', 'assets-v16/tank/nam-den.png',
-  'assets-v16/tank/thach-nhu.png', 'assets-v16/tank/tinh-the-mach.png'
+  'assets-v16/tank/thach-nhu.png', 'assets-v16/tank/tinh-the-mach.png', 'assets-v22/logo-main.png'
 ];
 /* PRECACHE:END */

@@ -226,7 +226,7 @@ function startLoad(r) {
   };
   img.onerror = function () { finish(false); };
   r.timeout = setTimeout(function () { finish(false); }, 8000);
-  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=21' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
+  img.src = (/^(assets-v8|assets-v11|assets-v13|assets-v16|assets-v22)\//.test(r.path) ? '' : 'assets-v6/') + r.path + '?v=22' + (r.attempts > 1 ? '&r=' + r.attempts + '-' + Date.now() : '');
   return r.promise;
 }
 function imgOf(path) { var r = rec(path); return r.ready ? r.img : null; }
@@ -237,6 +237,7 @@ function resolve(name) {
   if (name.indexOf('v8/') === 0) return 'assets-v8/' + name.slice(3) + '.png';   /* icon tính năng mới */
   if (name.indexOf('v13/') === 0) return 'assets-v13/' + name.slice(4) + '.png'; /* thủy quái/NPC/ngoại hình */
   if (name.indexOf('v16/') === 0) return 'assets-v16/' + name.slice(4) + '.png'; /* Hang Nước Ngầm */
+  if (name.indexOf('v22/') === 0) return 'assets-v22/' + name.slice(4) + '.png'; /* logo chính mẫu 1 */
   if (name.indexOf('icons/') === 0) return 'ui/' + name + '.png';
   if (name.indexOf('items/') === 0) {
     var it = name.slice(6);
