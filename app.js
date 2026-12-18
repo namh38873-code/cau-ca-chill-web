@@ -4999,8 +4999,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v20 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v20', 1]].forEach(function (it, i) {
+  txt('Bản v21 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v21', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5047,7 +5047,7 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['nav-fish', 'Bố cục máy dài gọn hơn', 'Thêm hàng nội dung, chữ nét hơn trên điện thoại.'],
+      ['nav-fish', 'Logo mới đúng chất game', 'Bảng gỗ, cần câu, phao và cá nhảy ở màn tải.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
       ['fish', 'Manh mối đầu game êm hơn', 'Thưởng cấp 1-2 không nhảy qua mốc đầu.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
@@ -5071,7 +5071,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v20';
+var APP_VERSION = 'v21';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5206,6 +5206,103 @@ function loadingProgress() {
   }
   return Math.max(0, Math.min(1, u));
 }
+/* Logo game v21: bảng gỗ làng quê + cần/phao/cá/sóng/lá vẽ cùng lưới
+   pixel với cảnh. Chữ hai tầng, khối viền/bóng nhiều lớp; không còn
+   một dòng chữ vàng phẳng lệch phong cách game. */
+function drawGameLogo(cx, cy, w) {
+  w = snap2(w || 560);
+  var h = snap2(w * 0.40), x = snap2(cx - w / 2), y = snap2(cy - h / 2);
+  var u = w / 560;
+  function X(v) { return snap2(cx + v * u); }
+  function Y(v) { return snap2(cy + v * u); }
+  function S(v) { return Math.max(2, snap2(v * u)); }
+  /* bóng cứng + thân bảng gỗ nhiều ván */
+  c.fillStyle = 'rgba(8,32,44,.42)'; A.rr(c, x + S(10), y + S(14), w, h, S(28)); c.fill();
+  c.fillStyle = '#38200f'; A.rr(c, x, y, w, h, S(28)); c.fill();
+  c.save(); A.rr(c, x + S(10), y + S(10), w - S(20), h - S(20), S(22)); c.clip();
+  ['#7a4a24', '#8a572b', '#74431f', '#86522a', '#6f3f1e'].forEach(function (col, i) {
+    c.fillStyle = col; R(x, y + i * h / 5, w, h / 5 + 2);
+  });
+  c.fillStyle = 'rgba(46,24,10,.55)';
+  for (var pi = 1; pi < 5; pi++) R(x + S(16), y + pi * h / 5 - 2, w - S(32), 4);
+  c.fillStyle = 'rgba(255,214,150,.20)';
+  [[-210,-62,120],[-52,-24,150],[118,-70,104],[-176,28,132],[42,62,168]].forEach(function (g) {
+    R(X(g[0]), Y(g[1]), S(g[2]), S(4));
+  });
+  /* vệt nắng trên mép bảng */
+  c.fillStyle = 'rgba(255,226,160,.28)'; R(x + S(18), y + S(12), w - S(36), S(8));
+  c.restore();
+  A.pxFrame(c, x + S(4), y + S(4), w - S(8), h - S(8), S(26), '#2b160c', S(6));
+  A.pxFrame(c, x + S(16), y + S(16), w - S(32), h - S(32), S(18), 'rgba(255,205,120,.72)', S(4));
+  /* đinh bảng */
+  [[-248,-72],[248,-72],[-248,72],[248,72]].forEach(function (p) {
+    A.circ(c, X(p[0]), Y(p[1]), S(8), '#3a2412');
+    A.circ(c, X(p[0] - 2), Y(p[1] - 2), S(3), '#ffd98a');
+  });
+  /* lá tre/lá cây ôm hai góc trên, nối logo với cảnh làng quê */
+  [[-1,-238,-88],[1,238,-88]].forEach(function (side) {
+    var dir = side[0], bx = side[1], by = side[2];
+    A.line(c, X(bx), Y(by + 22), X(bx + dir * 34), Y(by - 28), '#2f6b35', S(6));
+    [[0,-24,34,14],[dir*24,-8,38,16],[dir*8,12,34,14],[-dir*18,-4,30,12]].forEach(function (leaf, i) {
+      A.ell(c, X(bx + leaf[0]), Y(by + leaf[1]), S(leaf[2]), S(leaf[3]),
+        i % 2 ? '#4d9a4a' : '#357a3d');
+      A.line(c, X(bx + leaf[0] - dir * leaf[2] * .7), Y(by + leaf[1]),
+        X(bx + leaf[0] + dir * leaf[2] * .7), Y(by + leaf[1] - 4), '#8fd07a', S(3));
+    });
+  });
+  /* cần câu vắt qua đỉnh bảng, dây thả phao bên phải */
+  A.line(c, X(-218), Y(-64), X(226), Y(-118), '#3a2412', S(9));
+  A.line(c, X(-218), Y(-68), X(226), Y(-122), '#a9743d', S(4));
+  A.line(c, X(-238), Y(-58), X(-188), Y(-72), '#5b3518', S(14));
+  A.circ(c, X(-176), Y(-58), S(17), '#274b57');
+  A.circ(c, X(-176), Y(-58), S(9), '#d8b36a');
+  [[-96,-86],[34,-102],[154,-114]].forEach(function (p) {
+    A.pxEllipse(c, X(p[0]), Y(p[1]), S(9), S(9), '#f3d58b', true);
+  });
+  for (var dy = 0; dy < 74; dy += 10)
+    A.px(c, X(226), Y(-112 + dy), S(4), dy % 20 ? '#fff3d9' : '#9fd8e8');
+  A.ell(c, X(226), Y(-24), S(18), S(24), '#f4ead2');
+  c.save(); A.rr(c, X(208), Y(-48), S(36), S(26), S(10)); c.clip();
+  c.fillStyle = '#d9533f'; R(X(208), Y(-48), S(36), S(26)); c.restore();
+  A.pxEllipse(c, X(226), Y(-24), S(18), S(24), '#5b3518', true);
+  A.ell(c, X(226), Y(8), S(42), S(9), 'rgba(159,216,232,.75)', true);
+  A.ell(c, X(226), Y(8), S(24), S(6), 'rgba(255,243,217,.85)', true);
+  /* cá vàng thật của game nhảy bên trái tầng CHILL */
+  if (!A.drawFish(c, L.SPECIES_BY_ID.ao10, 'vang', X(-190), Y(52), S(150), 1, T,
+      { still:true, noShadow:true, glow:true }))
+    A.icon(c, 'golden-fish', X(-190), Y(52), S(104), { shadow:true });
+  A.sparkle(c, X(-112), Y(18), S(12), '#ffe79a');
+  /* sóng nước dưới chữ */
+  for (var wi = 0; wi < 7; wi++) {
+    var wx = -168 + wi * 56;
+    A.ell(c, X(wx), Y(82), S(30), S(9), wi % 2 ? '#63c7d8' : '#2e9db8', true);
+  }
+  /* chữ khối: bóng nâu sâu, lớp vàng nắng, mặt kem */
+  function logoText(str, yy, size, scale) {
+    var tw = PF.measure(str, size, 900), lh = PF.lineHeight(size);
+    var layer = A.cachedLayer('game-logo|' + str + '|' + size, tw + 28, lh + 28, function (g) {
+      var gx = (tw + 28) / 2, gy = (lh + 28) / 2;
+      PF.draw(g, str, gx, gy + 7, size, '#2b160c', 'center', 900,
+        { outline:'#2b160c', outlineWidth:2 });
+      PF.draw(g, str, gx, gy + 3, size, '#c99032', 'center', 900,
+        { outline:'#5b3518', outlineWidth:2 });
+      PF.draw(g, str, gx - 2, gy, size, '#fff3d9', 'center', 900,
+        { outline:'#173f4c', outlineWidth:2 });
+      PF.draw(g, str, gx + 2, gy, size, '#fff3d9', 'center', 900,
+        { outline:'#173f4c', outlineWidth:2 });
+      PF.draw(g, str, gx, gy, size, '#fff8e6', 'center', 900,
+        { outline:'#173f4c', outlineWidth:2 });
+    });
+    var dw = snap2(layer.width * scale * u), dh = snap2(layer.height * scale * u);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(layer, snap2(cx - dw / 2), snap2(Y(yy) - dh / 2), dw, dh);
+    return { width: dw };
+  }
+  var main = logoText('Câu Cá', -48, UI.display, 1.58);
+  var sub = logoText('C H I L L', 54, UI.title, 1.42);
+  logText('Câu Cá Chill', cx, cy, UI.display, 'center', Math.max(main.width, sub.width), false);
+  return { x:x, y:y, w:w, h:h };
+}
 function drawLoadingChrome(elapsed) {
   var updating = updateLoading.active;
   var dots = '.'.repeat(1 + Math.floor(elapsed * 2) % 3);
@@ -5217,10 +5314,7 @@ function drawLoadingChrome(elapsed) {
   var u = loadingProgress(), pct = Math.floor(u * 100);
   /* Logo neo vùng trời phía trên; trạng thái + thanh + % neo đáy trên
      lớp nước sâu. Chỉ chữ/thanh, không panel/nút/HUD/nav. */
-  var logoY = SAFE_T + 58;
-  var logo = PF.draw(c, 'Câu Cá Chill', W / 2, logoY + 62, UI.display, '#ffd76e',
-    'center', 900, { outline:'#173f4c', shadow:{ color:'rgba(8,32,44,.85)', x:4, y:4 } });
-  logText('Câu Cá Chill', W / 2, logoY + 62, UI.display, 'center', logo.width, false);
+  drawGameLogo(W / 2, SAFE_T + 166, 604);
   var barW = 520, barX = (W - barW) / 2, barY = H - SAFE_B - 118;
   var statusY = barY - 42;
   var st = PF.draw(c, status, W / 2, statusY, UI.label, '#fff3d9', 'center', 900,
@@ -5415,7 +5509,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v20', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v21', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8148,11 +8242,7 @@ function drawModal() {
     A.drawAnchored(c, 'prop-bucket', 408, 492, 68, 0.5, 1.0);
     c.restore();
     A.pxFrame(c, 71, 257, W - 142, 334, 27, 'rgba(74,52,28,.85)', 3.5);
-    c.fillStyle = '#173f4c'; A.rr(c, 104, 610, 512, 92, 20); c.fill();
-    /* Logo là glyph pixel thật: viền 1 pixel art + bóng cứng lệch chẵn */
-    var logo = PF.draw(c, 'Câu Cá Chill', W / 2 + 6, 658, UI.display, '#ffd76e', 'center', 900,
-      { outline: '#4a3218' });
-    logText('Câu Cá Chill', W / 2 + 6, 658, UI.display, 'center', logo.width, false);
+    drawGameLogo(W / 2, 648, 392);
     textBlock('Câu ' + L.SPECIES.length + ' loài cá ở ' + L.LOCATIONS.length + ' địa điểm và nuôi bể cá cùng mèo Mochi.',
       W / 2, 716, 560, UI.caption, MUTED, 'center', 700);
     [['nav-fish','1 · QUĂNG',['Giữ rồi thả','ở vùng vàng']],
@@ -8919,7 +9009,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v20', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v21', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
