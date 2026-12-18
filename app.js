@@ -6,7 +6,7 @@
 (function () {
 var W = 720, BASE_H = 1280, H = BASE_H, NAV_Y = 1152, HUD_H = 104;
 var SCENE_H = 824, WATER_Y = 532, EXTRA_H = 0, SAFE_T = 0, SAFE_B = 0, RENDER_SCALE = 1;
-var canvas = document.getElementById('game'), c = canvas.getContext('2d', { alpha:false, desynchronized:true });
+var canvas = document.getElementById('game'), c = canvas.getContext('2d', { alpha:false });
 var A = window.CCArt, L = window.CC, SND = window.CCAudio, PF = window.CCPixelFont;
 /* Lưới pixel duy nhất: mọi hình chữ nhật của app khóa hai đầu vào lưới
    2px (1 pixel art = 2x2px logic). Khung bo dùng A.rr/A.pxFrame (tự
@@ -123,7 +123,7 @@ function fit() {
      chính: mọi blit phủ màn bị phóng 1,7 lần. 1,5 cho canvas
      1080x2376 (-22% pixel) và đúng 3px thiết bị cho 1 pixel art
      (2px logic) nên vẫn nét nguyên, không nhoè như backing 720 cũ. */
-  RENDER_SCALE = Math.max(1, Math.min(1.5, scale * (window.devicePixelRatio || 1)));
+  RENDER_SCALE = Math.max(1, Math.min(1.25, scale * (window.devicePixelRatio || 1)));
   var bw = Math.round(W * RENDER_SCALE), bh = Math.round(H * RENDER_SCALE);
   if (canvas.width !== bw || canvas.height !== bh) {
     canvas.width = bw; canvas.height = bh;
@@ -5015,8 +5015,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v25 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v25', 1]].forEach(function (it, i) {
+  txt('Bản v26 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v26', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5063,7 +5063,7 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['nav-fish', 'Pixel cứng 100%', 'Nền, logo, cá và giao diện cùng một lưới pixel rõ hạt.'],
+      ['nav-fish', 'Sửa đứng hình', 'Giảm bộ nhớ đệm để chơi lâu không bị đứng màn.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
       ['fish', 'Manh mối đầu game êm hơn', 'Thưởng cấp 1-2 không nhảy qua mốc đầu.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
@@ -5087,7 +5087,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v25';
+var APP_VERSION = 'v26';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5532,7 +5532,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v25', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v26', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8606,8 +8606,16 @@ canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
 
 /* ---------------- Vòng lặp ---------------- */
 var last = performance.now(), tickTimer = 0, saveTick = 0;
-var frameStats = { rendered:0, skipped:0, capped:false };
+var frameStats = { rendered:0, skipped:0, capped:false, errors:0, lastError:'', maxMs:0 };
 function frame(nowMs) {
+  var frameT0 = performance.now();
+  try { frameBody(nowMs); } catch (e) {
+    frameStats.errors++; frameStats.lastError = String(e && e.message || e);
+    last = nowMs; c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
+  }
+  frameStats.maxMs = Math.max(frameStats.maxMs, performance.now() - frameT0);
+}
+function frameBody(nowMs) {
   requestAnimationFrame(frame);
   /* Tiết kiệm pin: bỏ qua khung để còn khoảng 30 FPS ở màn phụ, bể cá
      và lúc chờ cá. Ba khoảnh khắc cần phản xạ (lấy lực, cá cắn, kéo
@@ -9044,7 +9052,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v25', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v26', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
