@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "package": "com.caucachill.game",
-  "versionCode": 2711,
-  "versionName": "v27-test-pixelall",
-  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v27-test-pixelall-2711-signed.apk",
-  "sha256": "7b571c39600676b02ece0470206b693faa1296d50242711aad998d004893d822",
+  "versionCode": 2812,
+  "versionName": "v28-test-readable",
+  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v28-test-readable-2812-signed.apk",
+  "sha256": "7a040ee36b5fbcafef5d20f075c9efa8c8fc8dec7434f344d3078922ad2b196c",
   "size": 8726336,
-  "fileName": "cau-ca-chill-v27-test-pixelall-2711-signed.apk",
-  "notes": "Full pixel all, logo đặc không xuyên thấu.",
+  "fileName": "cau-ca-chill-v28-test-readable-2812-signed.apk",
+  "notes": "Full pixel dễ nhận diện, logo đặc.",
   "mandatory": false
 }
