@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "package": "com.caucachill.game",
-  "versionCode": 2509,
-  "versionName": "v25-test-pixel",
-  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v25-test-pixel-2509-signed.apk",
-  "sha256": "2784b62d58b25722ff5c2e528c341bee416608cc79a2eec96725cd49befc2bec",
-  "size": 9172800,
-  "fileName": "cau-ca-chill-v25-test-pixel-2509-signed.apk",
-  "notes": "Pixel cứng 100% toàn game, kể cả nền và logo.",
+  "versionCode": 2610,
+  "versionName": "v26-test-freeze",
+  "apkUrl": "https://namh38873-code.github.io/cau-ca-chill-web/apk/cau-ca-chill-v26-test-freeze-2610-signed.apk",
+  "sha256": "947f0a52659a87d5fa806c6adb6783e75ebb7bfed3573b1685b2590e395b3d4c",
+  "size": 9176896,
+  "fileName": "cau-ca-chill-v26-test-freeze-2610-signed.apk",
+  "notes": "Sửa lỗi đứng màn hình sau một lúc chơi.",
   "mandatory": false
 }
