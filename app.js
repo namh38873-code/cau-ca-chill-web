@@ -87,9 +87,9 @@ function pondDepthScale() { return (SCENE_H - (WATER_Y - HUD_H)) / 396; }
 function pondY(y) { return WATER_Y + (y - 532) * pondDepthScale(); }
 function depthOff(v) { return v * pondDepthScale(); }
 function extraAt(frac) {
-  /* v19: chiều cao thừa KHÔNG còn cộng thẳng vào thẻ. Chỉ nới khe/căn
+  /* v20: chiều cao thừa KHÔNG còn cộng thẳng vào thẻ. Chỉ nới khe/căn
      giữa một lượng nhỏ; phần lớn không gian máy dài phải thành thêm
-     hàng/mục thật ở từng màn, tránh thẻ cao rỗng như ảnh HONOR v19. */
+     hàng/mục thật ở từng màn, tránh thẻ cao rỗng như ảnh HONOR v20. */
   return Math.min(Math.max(0, EXTRA_H) * frac, 14 + frac * 58);
 }
 function tallExtra() { return EXTRA_H >= 150; }
@@ -106,7 +106,7 @@ function fit() {
   HUD_H = 100 + SAFE_T; NAV_Y = H - 128 - SAFE_B;
   UI.headerY = HUD_H + 12; UI.tabsY = UI.headerY + 88; UI.contentY = UI.tabsY + 80;
   UI.bottom = NAV_Y - 16; UI.pagerY = NAV_Y - 80;
-  /* Phần thừa thật sau safe-area: v19 tính theo H-1280 nên tai thỏ ăn
+  /* Phần thừa thật sau safe-area: v20 tính theo H-1280 nên tai thỏ ăn
      mất một đoạn mà thẻ vẫn giãn đủ, thành pager đè thẻ/nav cắt nút. */
   EXTRA_H = Math.max(0, Math.min(420, UI.bottom - UI.contentY - 852));
   /* Cảnh chỉ nhận một phần chiều cao thừa; phần còn lại thành vùng
@@ -116,7 +116,7 @@ function fit() {
   WATER_Y = HUD_H + SCENE_H * 214 / 412;
   var scale = Math.min(vw / W, vh / H);
   /* Backing theo pixel vật lý thật (HONOR 1224x2700, CSS 612x1350,
-     DPR 2 -> scale 1,7). v19 để backing 720 rồi compositor phóng
+     DPR 2 -> scale 1,7). v20 để backing 720 rồi compositor phóng
      1,7 lần nên font bitmap/sprite mờ và không đều trên WebView. */
   RENDER_SCALE = Math.max(1, Math.min(1.8, scale * (window.devicePixelRatio || 1)));
   var bw = Math.round(W * RENDER_SCALE), bh = Math.round(H * RENDER_SCALE);
@@ -281,7 +281,7 @@ document.addEventListener('visibilitychange', function () {
   else { ensureAll(Date.now()); L.tick(S, Date.now()); }
 });
 
-var screen = 'fish', modal = null, toasts = [], particles = [];
+var screen = 'fish', modal = null, toasts = [], pendingLoadingToasts = [], particles = [];
 var ui = { basketPage:0, basketSort:'moi', tankTab:'be', tankFishPage:0, decorPage:0,
            shopTab:'can', shopPage:0, colLoc:0, colTab:'loai', colFilter:'all', setPage:0,
            questTab:'ngay', achPage:0, helpPage:0, moreTab:'hoso', mapLoc:null,
@@ -312,6 +312,13 @@ function visitorNow() { return L.dailyVisitorInfo(S, Date.now()); }
 function npcArtId(info) { return String(info.portrait || '').split('/').pop(); }
 
 function toast(msg, color) {
+  /* Toast sinh trong loading (khôi phục save/quota) chờ hết loading mới
+     hiện, không hết hạn sau lưng cảnh tải 10-30 giây. */
+  if (typeof bootLoading !== 'undefined' && loadingActive()) {
+    if (!pendingLoadingToasts.some(function (t) { return t.msg === msg; }))
+      pendingLoadingToasts.push({ msg: msg, color: color || INK });
+    return;
+  }
   /* Chạm liên tục vào nút bị chặn không xếp 3 toast giống hệt nhau */
   var same = toasts.filter(function (t) { return t.msg === msg; })[0];
   if (same) { same.t = T; return; }
@@ -4992,8 +4999,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v19 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v19', 1]].forEach(function (it, i) {
+  txt('Bản v20 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v20', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5064,7 +5071,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v19';
+var APP_VERSION = 'v20';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5146,8 +5153,9 @@ function handleAppUpdateEvent(ev) {
 if (window.CCAndroidUpdate && window.CCAndroidUpdate.on)
   window.CCAndroidUpdate.on(handleAppUpdateEvent);
 
-/* Loading thuần cảnh pixel, KHÔNG UI/chữ/nút/thanh tiến trình (user chốt):
-   mở game lần đầu 30s, các lần sau 10s; cập nhật tối thiểu 120s. */
+/* Loading v20 (user sửa sau ảnh HONOR v20): một cảnh pixel liền mạch phủ
+   kín chiều cao máy + logo + chữ trạng thái + thanh load %. Không nút/
+   HUD/nav/panel. Mở game lần đầu 30s, các lần sau 10s; cập nhật >=120s. */
 var LOADING_FLAG_KEY = 'cau-ca-chill-loading-v1';
 var bootLoading = { active:false, first:false, duration:10, elapsed:0 };
 var updateLoading = { active:false, duration:120, elapsed:0, readyPending:false };
@@ -5177,19 +5185,70 @@ function finishUpdateLoadingToInstall() {
   var b = updateBridge();
   if (b && b.install) b.install(); else openAppUpdate();
 }
+function loadingProgress() {
+  var u = 0;
+  if (bootLoading.active) {
+    u = bootLoading.duration > 0 ? bootLoading.elapsed / bootLoading.duration : 1;
+    u = u >= 1 ? 1 : Math.min(0.99, Math.max(0, u));
+  } else if (updateLoading.active) {
+    var timeU = updateLoading.elapsed / updateLoading.duration;
+    var dlU = Math.max(0, Math.min(1, (+appUpdate.progress || 0) / 100));
+    if (updateLoading.readyPending)
+      u = timeU >= 1 ? 1 : Math.min(0.99, Math.max(0, timeU));
+    else if (appUpdate.status === 'verifying')
+      u = Math.min(0.99, Math.max(0.96, timeU * 0.96));
+    else
+      /* Tải thật dẫn trước thì % theo tải; tải chậm/chưa báo % thì thời
+         gian vẫn đẩy thanh tới 95% trong 120s, sau đó tiến dần tới 99%
+         theo tải thật — không đứng lâu, không chạm 100% trước khi sẵn sàng. */
+      u = Math.max(Math.min(0.95, Math.max(0, timeU) * 0.95),
+                   Math.min(0.99, dlU * 0.99));
+  }
+  return Math.max(0, Math.min(1, u));
+}
+function drawLoadingChrome(elapsed) {
+  var updating = updateLoading.active;
+  var dots = '.'.repeat(1 + Math.floor(elapsed * 2) % 3);
+  var status = updating
+    ? (appUpdate.status === 'verifying' ? 'Đang kiểm tra bản cập nhật'
+      : updateLoading.readyPending ? 'Đang chuẩn bị cài đặt'
+      : 'Đang tải bản cập nhật') + dots
+    : 'Đang tải dữ liệu' + dots;
+  var u = loadingProgress(), pct = Math.floor(u * 100);
+  /* Logo neo vùng trời phía trên; trạng thái + thanh + % neo đáy trên
+     lớp nước sâu. Chỉ chữ/thanh, không panel/nút/HUD/nav. */
+  var logoY = SAFE_T + 58;
+  var logo = PF.draw(c, 'Câu Cá Chill', W / 2, logoY + 62, UI.display, '#ffd76e',
+    'center', 900, { outline:'#173f4c', shadow:{ color:'rgba(8,32,44,.85)', x:4, y:4 } });
+  logText('Câu Cá Chill', W / 2, logoY + 62, UI.display, 'center', logo.width, false);
+  var barW = 520, barX = (W - barW) / 2, barY = H - SAFE_B - 118;
+  var statusY = barY - 42;
+  var st = PF.draw(c, status, W / 2, statusY, UI.label, '#fff3d9', 'center', 900,
+    { outline:'#0b2c3d', shadow:{ color:'rgba(5,24,36,.9)', x:2, y:2 } });
+  logText(status, W / 2, statusY, UI.label, 'center', st.width, false);
+  A.drawPxBar(c, barX, barY, barW, 30, u, '#63d6a4', 'rgba(7,34,48,.88)');
+  var pctText = pct + '%';
+  var pr = PF.draw(c, pctText, W / 2, barY + 58, UI.body, '#ffffff', 'center', 900,
+    { outline:'#0b2c3d', shadow:{ color:'rgba(5,24,36,.9)', x:2, y:2 } });
+  logText(pctText, W / 2, barY + 58, UI.body, 'center', pr.width, false);
+}
 function drawLoadingScene(elapsed) {
   var locs = L.LOCATIONS; elapsed = isFinite(elapsed) ? Math.max(0, elapsed) : 0;
   var idx = Math.floor(elapsed / 7.5) % locs.length;
   var loc = locs[idx], phase = Math.floor(elapsed / 7.5) % 3;
   var e = { hour: phase === 0 ? 10 : phase === 1 ? 18 : 21,
     night: phase === 2, dusk: phase === 1, weather:'nang', event:null };
-  var sceneH = L.clamp(H * 0.72, 760, 1120), waterY = sceneH * 214 / 412;
+  /* v20: cảnh phủ TOÀN BỘ chiều cao backing. v20 chỉ vẽ 72% rồi nối
+     dải nước phẳng ở đáy nên máy dài trông cụt một khúc. drawScene tự
+     cover-crop nền theo H, nước/cá/bọt/đáy cùng một tranh liền mạch. */
+  var sceneH = H, waterY = sceneH * 214 / 412;
   var fish = L.SPECIES.filter(function (sp) { return sp.loc === idx; });
-  var amb = [];
-  for (var i = 0; i < 9; i++) {
+  var amb = [], depth = Math.max(240, H - waterY - 250);
+  for (var i = 0; i < 12; i++) {
     var sp = fish[i % fish.length], dir = i % 2 ? -1 : 1;
     var span = W + 260, x = ((i * 173 + elapsed * (26 + i * 4) * dir) % span + span) % span - 130;
-    amb.push({ sp:sp, x:x, y:waterY + 90 + (i % 4) * 74 + Math.sin(elapsed * 1.7 + i) * 8,
+    amb.push({ sp:sp, x:x,
+      y:waterY + 84 + (i % 6) * depth / 6 + Math.sin(elapsed * 1.7 + i) * 8,
       size:92 + (i % 3) * 26, dir:dir, phase:i * 1.37 });
   }
   var mon = L.MONSTERS.filter(function (m) { return m.loc === idx; })[0];
@@ -5197,31 +5256,12 @@ function drawLoadingScene(elapsed) {
   A.drawScene(c, { x:0, y:0, w:W, h:sceneH, loc:loc, env:e, t:T,
     corner:S.corner, rodColor:L.rodOf(S).color, pose:'idle', phase:'waiting',
     catState:'watch', npc:null, hotspot:null, castShadow:null,
-    pondMonster: mon ? { id:mon.id, x:monX, y:waterY + sceneH * 0.34,
-      size:330, dir:1, deep:true } : null,
+    pondMonster: mon ? { id:mon.id, x:monX, y:waterY + depth * 0.58,
+      size:300, dir:1, deep:true } : null,
     castU:0, phaseT:elapsed, bend:0.12, charMove:null, ambient:amb,
     catHappy:false, bobber:{ x:566, y:waterY + 6 + Math.sin(elapsed * 2.6) * 5,
       ripple:true, bite:false }, fightFish:null });
-  if (sceneH < H) {
-    var bands = ['#155e73','#125468','#0f4a5e','#0c4054','#093646'];
-    bands.forEach(function (col, bi) {
-      c.fillStyle = col;
-      c.fillRect(0, sceneH + (H - sceneH) * bi / bands.length, W, (H - sceneH) / bands.length + 2);
-    });
-    for (var j = 0; j < 7; j++) {
-      var sp2 = fish[(j * 2 + 1) % fish.length], dir2 = j % 2 ? 1 : -1;
-      var span2 = W + 240;
-      var x2 = ((j * 211 + elapsed * (20 + j * 3) * dir2) % span2 + span2) % span2 - 120;
-      A.drawFish(c, sp2, '', x2, sceneH + 70 + (j % 3) * 92 + Math.sin(elapsed * 1.4 + j * 2) * 7,
-        104 + (j % 3) * 22, dir2, T, { phase:j * 1.9, frameMs:170, alpha:0.82 });
-    }
-    for (var k = 0; k < 26; k++) {
-      var bx = (k * 97 + Math.sin(elapsed * 1.3 + k) * 12 + W) % W;
-      var by = H - ((elapsed * (24 + k % 5 * 7) + k * 61) % Math.max(80, H - sceneH));
-      c.fillStyle = 'rgba(210,245,255,.55)';
-      c.fillRect(Math.round(bx / 2) * 2, Math.round(by / 2) * 2, 6, 6);
-    }
-  }
+  drawLoadingChrome(elapsed);
 }
 window.addEventListener('cc-android-update', function (e) {
   /* Shim đã gọi on() rồi; chỉ dùng CustomEvent khi không có on(). */
@@ -5375,7 +5415,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v19', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v20', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8513,6 +8553,10 @@ function frame(nowMs) {
       drawLoadingScene(bootLoading.active ? bootLoading.elapsed : updateLoading.elapsed);
       return;
     }
+    if (pendingLoadingToasts.length) {
+      var queued = pendingLoadingToasts; pendingLoadingToasts = [];
+      queued.forEach(function (t2) { toast(t2.msg, t2.color); });
+    }
   }
   if (screen === 'tank' && tankMode === 'full' && !modal) drawTankFull();
   else if (modal && modal.type === 'photo') drawPhotoScreen(modal);
@@ -8861,7 +8905,8 @@ window.__game = {
     boot:{ active:bootLoading.active, first:bootLoading.first,
       duration:bootLoading.duration, elapsed:bootLoading.elapsed },
     update:{ active:updateLoading.active, duration:updateLoading.duration,
-      elapsed:updateLoading.elapsed, readyPending:updateLoading.readyPending } }; },
+      elapsed:updateLoading.elapsed, readyPending:updateLoading.readyPending },
+    progress:loadingProgress(), percent:Math.floor(loadingProgress() * 100) }; },
   loadingAdvance: function (sec) {
     if (bootLoading.active) bootLoading.elapsed += +sec || 0;
     if (updateLoading.active) updateLoading.elapsed += +sec || 0;
@@ -8874,7 +8919,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v19', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v20', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
