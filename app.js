@@ -6,14 +6,25 @@
 (function () {
 var W = 720, BASE_H = 1280, H = BASE_H, NAV_Y = 1152, HUD_H = 104;
 var SCENE_H = 824, WATER_Y = 532, EXTRA_H = 0, SAFE_T = 0, SAFE_B = 0, RENDER_SCALE = 1;
-var canvas = document.getElementById('game'), c = canvas.getContext('2d', { alpha:false });
+var canvas = document.getElementById('game');
+var viewCtx = canvas.getContext('2d', { alpha:false });
+/* v27 FULL PIXEL ALL: vẽ toàn game vào framebuffer logic 720xH rồi
+   phóng nearest một lần ra backing vật lý. WebView/compositor không
+   còn tự bilinear làm mịn nền/nút/chữ khi scale lẻ. */
+var frameCanvas = document.createElement('canvas');
+var c = frameCanvas.getContext('2d', { alpha:false });
+function presentFrame() {
+  viewCtx.setTransform(1, 0, 0, 1, 0, 0);
+  viewCtx.imageSmoothingEnabled = false;
+  viewCtx.drawImage(frameCanvas, 0, 0, canvas.width, canvas.height);
+}
 var A = window.CCArt, L = window.CC, SND = window.CCAudio, PF = window.CCPixelFont;
 /* Lưới pixel duy nhất: mọi hình chữ nhật của app khóa hai đầu vào lưới
    2px (1 pixel art = 2x2px logic). Khung bo dùng A.rr/A.pxFrame (tự
    khóa lưới trong art.js), chữ dùng PF (tự khóa), sprite qua pipeline
    buffer native của art.js — không đường vẽ nào sinh pixel 1px/nhoè. */
-/* v25 pixel cứng 100%: lưới 4px logic thống nhất với art.js. */
-function snap2(v) { return Math.round(v / 4) * 4; }
+/* v27 FULL PIXEL ALL: lưới 6px logic thống nhất với art.js. */
+function snap2(v) { return Math.round(v / 6) * 6; }
 function R(x, y, w, h) {
   var x0 = snap2(x), y0 = snap2(y), x1 = snap2(x + w), y1 = snap2(y + h);
   if (x1 !== x0 && y1 !== y0) c.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -123,14 +134,20 @@ function fit() {
      chính: mọi blit phủ màn bị phóng 1,7 lần. 1,5 cho canvas
      1080x2376 (-22% pixel) và đúng 3px thiết bị cho 1 pixel art
      (2px logic) nên vẫn nét nguyên, không nhoè như backing 720 cũ. */
-  RENDER_SCALE = Math.max(1, Math.min(1.25, scale * (window.devicePixelRatio || 1)));
-  var bw = Math.round(W * RENDER_SCALE), bh = Math.round(H * RENDER_SCALE);
+  RENDER_SCALE = 1;
+  var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  var bw = Math.max(1, Math.round(vw * dpr)), bh = Math.max(1, Math.round(vh * dpr));
+  if (frameCanvas.width !== W || frameCanvas.height !== H) {
+    frameCanvas.width = W; frameCanvas.height = H;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a3345';
+    c.fillRect(0, 0, W, H);
+  }
   if (canvas.width !== bw || canvas.height !== bh) {
     canvas.width = bw; canvas.height = bh;
-    /* Đổi kích thước canvas xoá trắng khung: tô ngay màu cảnh để
-       compositor không kịp trình một khung xám/trong khi xoay/resume. */
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a3345';
-    c.fillRect(0, 0, bw, bh);
+    /* Đổi kích thước canvas xoá trắng khung: trình ngay framebuffer
+       cũ/màu cảnh, không để compositor hiện khung xám/trong. */
+    viewCtx.setTransform(1, 0, 0, 1, 0, 0); viewCtx.fillStyle = '#0a3345';
+    viewCtx.fillRect(0, 0, bw, bh); presentFrame();
   }
   canvas.style.width = Math.max(1, Math.floor(W * scale)) + 'px';
   canvas.style.height = Math.max(1, Math.floor(H * scale)) + 'px';
@@ -1068,7 +1085,7 @@ function panelRaw(x, y, w, h, r, fill) {
   /* v9: giấy kem phẳng, một viền mảnh, bóng rất nhẹ — không đinh,
      không viền trong, không dải sáng/tối tranh với chữ. */
   c.save();
-  c.shadowColor = 'rgba(8,38,52,.10)'; c.shadowBlur = 0; c.shadowOffsetY = 4;
+  c.shadowColor = 'rgba(8,38,52,.10)'; c.shadowBlur = 0; c.shadowOffsetY = 6;
   c.fillStyle = '#f6ecd7'; A.rr(c, x, y, w, h, r); c.fill();
   c.restore();
   A.texture(c, 'paper-cream', x, y, w, h, r);
@@ -1077,7 +1094,7 @@ function panelRaw(x, y, w, h, r, fill) {
     c.globalAlpha = fill.indexOf('rgba') === 0 ? 1 : 0.5;
     c.fillStyle = fill; R(x, y, w, h); c.restore();
   }
-  A.pxFrame(c, x + 1, y + 1, w - 2, h - 2, r, 'rgba(122,90,54,.52)', 2);
+  A.pxFrame(c, x, y, w, h, r, '#7a5a36', 6);
 }
 function panel(x, y, w, h, r, fill) {
   r = r || 22;
@@ -1105,7 +1122,7 @@ function btn(x, y, w, h, label, cb, o) {
       pointer.downBtn.w === w && pointer.downBtn.h === h) ||
      (o.holdZone && pointer.held) || (o.fishButton && pointer.held));
   b.pressed = !!pressed;
-  if (pressed) y += 2;
+  if (pressed) y += 6;
   var fill = dis ? '#ccd3cf' : QUIET_COLOR[o.color] || o.color || TEAL;
   if (fill === '#ffffff' || fill === '#e6f0f3') fill = '#f7efdc';
   var r = o.r !== undefined ? o.r : UI.radius;
@@ -1113,12 +1130,12 @@ function btn(x, y, w, h, label, cb, o) {
       (dis ? 1 : 0) + (o.flat ? 1 : 0) + (pressed ? 1 : 0) + '|' + (o.stroke || ''),
     x - 4, y - 4, w + 12, h + 20, function () {
     c.save();
-    if (!o.flat) { c.shadowColor = 'rgba(8,38,52,.12)'; c.shadowBlur = 0; c.shadowOffsetY = pressed ? 0 : 4; }
+    if (!o.flat) { c.shadowColor = 'rgba(8,38,52,.12)'; c.shadowBlur = 0; c.shadowOffsetY = pressed ? 0 : 6; }
     c.fillStyle = fill; A.rr(c, x, y, w, h, r); c.fill();
     c.restore();
     if (pressed) { c.fillStyle = 'rgba(24,16,6,.14)'; A.rr(c, x, y, w, h, r); c.fill(); }
     A.pxFrame(c, x, y, w, h, r,
-      o.stroke || (dis ? 'rgba(100,115,110,.34)' : 'rgba(23,58,70,.24)'), 2);
+      o.stroke || (dis ? '#64736e' : '#173a46'), 6);
   });
   if (denied && T - denied.t < 0.4 && denied.x === b.x && denied.y === b.y &&
       denied.w === b.w && denied.h === b.h) {
@@ -2662,7 +2679,7 @@ function drawFightGauge(f, y) {
   if (state === 'danger' || state === 'struggle') {
     A.pxEllipse(c, mx, gy + gh / 2, 48, 40, state === 'danger' ? 'rgba(255,70,45,.26)' : 'rgba(242,165,65,.24)');
   }
-  c.save(); c.shadowColor = 'rgba(30,18,8,.5)'; c.shadowBlur = 0; c.shadowOffsetY = 4;
+  c.save(); c.shadowColor = 'rgba(30,18,8,.5)'; c.shadowBlur = 0; c.shadowOffsetY = 6;
   c.fillStyle = '#3d2c18'; A.rr(c, mx - 4.5, gy - 8, 9, gh + 16, 4.5); c.fill(); c.restore();
   c.fillStyle = '#e8c47a'; A.rr(c, mx - 2.6, gy - 8, 5.2, gh + 16, 2.6); c.fill();
   A.drawImg(c, 'v13/floats/' + L.equippedCosmetics(S).bobber, mx, gy + gh / 2, markerR * 2, markerR * 2, { shadow: true });
@@ -5015,8 +5032,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v26 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v26', 1]].forEach(function (it, i) {
+  txt('Bản v27 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v27', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5063,7 +5080,7 @@ function drawAboutModal(m) {
       W / 2, 1118, UI.caption, TEAL_D, 'center', 600, 800);
   } else {
     var rows = [
-      ['nav-fish', 'Sửa đứng hình', 'Giảm bộ nhớ đệm để chơi lâu không bị đứng màn.'],
+      ['nav-fish', 'Full pixel', 'Nền, nút và logo đặc pixel cứng toàn game.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
       ['fish', 'Manh mối đầu game êm hơn', 'Thưởng cấp 1-2 không nhảy qua mốc đầu.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
@@ -5087,7 +5104,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v26';
+var APP_VERSION = 'v27';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5311,8 +5328,8 @@ function loadingProgress() {
    mẫu 3 bỏ. */
 function drawGameLogo(cx, cy, w) {
   w = snap2(w || 604);
-  var h = snap2(w * 630 / 915);
-  var ok = A.drawImg(c, 'v22/logo-main', cx, cy, w, h, { shadow:true });
+  var h = snap2(w * 654 / 939);
+  var ok = A.drawImg(c, 'v22/logo-main', cx, cy, w, h, {});
   if (!ok) {
     /* Asset đang tải ở khung đầu: giữ chỗ bằng tên game, không để trống. */
     txt('Câu Cá Chill', cx, cy, UI.display, '#fff3d9', 'center', 900);
@@ -5335,12 +5352,12 @@ function drawLoadingChrome(elapsed) {
   var barW = 520, barX = (W - barW) / 2, barY = H - SAFE_B - 118;
   var statusY = barY - 42;
   var st = PF.draw(c, status, W / 2, statusY, UI.label, '#fff3d9', 'center', 900,
-    { outline:'#0b2c3d', shadow:{ color:'rgba(5,24,36,.9)', x:2, y:2 } });
+    { outline:'#0b2c3d', shadow:{ color:'#051824', x:6, y:6 } });
   logText(status, W / 2, statusY, UI.label, 'center', st.width, false);
-  A.drawPxBar(c, barX, barY, barW, 30, u, '#63d6a4', 'rgba(7,34,48,.88)');
+  A.drawPxBar(c, barX, barY, barW, 36, u, '#63d6a4', 'rgba(7,34,48,.88)');
   var pctText = pct + '%';
   var pr = PF.draw(c, pctText, W / 2, barY + 58, UI.body, '#ffffff', 'center', 900,
-    { outline:'#0b2c3d', shadow:{ color:'rgba(5,24,36,.9)', x:2, y:2 } });
+    { outline:'#0b2c3d', shadow:{ color:'#051824', x:6, y:6 } });
   logText(pctText, W / 2, barY + 58, UI.body, 'center', pr.width, false);
 }
 var loadingLocIdx = 0;
@@ -5532,7 +5549,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v26', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v27', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8608,10 +8625,10 @@ canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
 var last = performance.now(), tickTimer = 0, saveTick = 0;
 var frameStats = { rendered:0, skipped:0, capped:false, errors:0, lastError:'', maxMs:0 };
 function frame(nowMs) {
-  var frameT0 = performance.now();
-  try { frameBody(nowMs); } catch (e) {
+  var frameT0 = performance.now(), renderedBefore = frameStats.rendered;
+  try { frameBody(nowMs); if (frameStats.rendered !== renderedBefore) presentFrame(); } catch (e) {
     frameStats.errors++; frameStats.lastError = String(e && e.message || e);
-    last = nowMs; c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
+    last = nowMs; c.setTransform(1,0,0,1,0,0); presentFrame();
   }
   frameStats.maxMs = Math.max(frameStats.maxMs, performance.now() - frameT0);
 }
@@ -8663,7 +8680,7 @@ function frameBody(nowMs) {
   if (!SHOT) updateFishing(dt);   /* ?shot= đóng băng phase để chụp đúng trạng thái */
   if (!SHOT || window.__ccLive) updateFightAnim(dt);
   if (!frozenShot || window.__ccLive) updatePond(dt);   /* v14 hồ sống, dt đã kẹp 0,05s */
-  c.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);   /* tọa độ logic 720xH, raster ở pixel vật lý */
+  c.setTransform(1, 0, 0, 1, 0, 0);   /* framebuffer logic 720xH, present nearest */
   c.imageSmoothingEnabled = false;   /* v6: mọi sprite/nền/texture nearest-neighbor */
   buttons.length = 0; textLog.length = 0; guideTop = null;
   if (loadingActive()) {
@@ -9052,7 +9069,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v26', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v27', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
