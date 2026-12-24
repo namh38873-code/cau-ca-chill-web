@@ -551,13 +551,30 @@ function routeQuestTab(t) {
   var r = questRewards();
   ui.questTab = t;
   if (t === 'ngay') routeToday(r);
-  else if (t === 'don' && r.orders.length) ui.orderPage = rewardPage(r.orders, 2);
+  else if (t === 'don' && r.orders.length) ui.orderPage = rewardPage(r.orders, perPage(2, 3));
   else if (t === 'tuan') routeWeekly(r);
   else if (t === 'thanhtuu' && r.ach.length) ui.achPage = rewardPage(r.ach, 4);
   return r;
 }
+/* Người mới đang ở bước 5 (đã câu + đã bán, chưa giao đơn nào, chưa
+   qua ngưỡng tắt guide, đơn sẵn sàng hoặc chưa từng xem bảng đơn):
+   chạm Nhiệm Vụ vào thẳng Đơn làng như biển guide nói, kể cả khi
+   chưa có thưởng nào hoặc thưởng Hôm nay đang chờ. Ngoài bước 5 giữ
+   nguyên thứ tự route cũ. Điều kiện khớp nhánh đơn làng của
+   guideStep() để hai nơi không lệch nhau. */
+function guide5Active() {
+  if (guideFlags.skip) return false;
+  var st = S.stats;
+  if (!st.caught || !st.sold) return false;
+  if ((st.ordersDone || 0) > 0 || st.caught >= 30 || st.casts >= 80 || S.level > 6) return false;
+  var orders = V8().orders;
+  for (var i = 0; i < orders.length; i++)
+    if (L.orderProgress(S, orders[i]).ready) return true;
+  return !guideFlags.don;
+}
 function openQuestsRouted() {
   var r = questRewards();
+  if (guide5Active()) { routeQuestTab('don'); goScreen('quests'); return; }
   if (!r.total) { goScreen('quests'); return; }   /* 0: giữ tab/trang cũ */
   if (r.ngay) routeQuestTab('ngay');
   else if (r.don) {
@@ -5032,8 +5049,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v28 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v28', 1]].forEach(function (it, i) {
+  txt('Bản v29 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v29', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5082,7 +5099,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['fish', 'Manh mối đầu game êm hơn', 'Thưởng cấp 1-2 không nhảy qua mốc đầu.'],
+      ['v8/icons/order-crate', 'Hướng dẫn đơn làng rõ hơn', 'Khung vàng chỉ đúng nút Giao đơn, chạm Nhiệm Vụ vào thẳng Đơn làng.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5104,7 +5121,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v28';
+var APP_VERSION = 'v29';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5549,7 +5566,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v28', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v29', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8468,13 +8485,27 @@ function guideStep() {
   if (screen === 'quests' && ui.questTab === 'don') {
     guideFlag('don');
     if (!orders.length) return null;
-    if (ready >= 0)
+    /* Khung tính từ bố cục thẻ thật của drawOrders (kể cả trang hiện
+       tại), không dùng tọa độ thẻ cũ. */
+    var per = perPage(2, 3), pitch = tallExtra() ? 288 : 336,
+        btnY = tallExtra() ? 204 : 252;
+    function cardBtnY(visible) { return UI.contentY + 124 + visible * pitch + btnY; }
+    if (ready >= 0) {
+      var visible = ready - ui.orderPage * per;
+      if (visible >= 0 && visible < per)
+        return { n:5, id:'don', icon:'v8/icons/order-crate', label:'ĐƠN LÀNG',
+          text:'Đủ cá rồi — chạm Giao đơn nhé',
+          target: { x: 36, y: cardBtnY(visible), w: 212, h: 56 } };
+      var after = visible >= per;
       return { n:5, id:'don', icon:'v8/icons/order-crate', label:'ĐƠN LÀNG',
-        text:'Đủ cá rồi — chạm Giao đơn nhé',
-        target: { x: 536, y: UI.contentY + 186 + ready * 188 + 10, w: 164, h: 56 } };
+        text: after ? 'Đơn đủ ở trang sau — chạm Sau nhé'
+                    : 'Đơn đủ ở trang trước — chạm Trước nhé',
+        target: { x: after ? UI.margin + contentW() - 168 : UI.margin,
+                  y: UI.pagerY, w: 168, h: UI.pagerH } };
+    }
     return { n:5, id:'don', icon:'v8/icons/order-scroll', label:'ĐƠN LÀNG',
       text:'Câu đúng cá vào GIỎ, đủ thì giao',
-      target: { x: 536, y: UI.contentY + 258, w: 164, h: 50 } };
+      target: { x: 264, y: cardBtnY(0), w: 212, h: 56 } };
   }
   if (screen === 'quests')
     return { n:5, id:'don', icon:'v8/icons/order-scroll', label:'ĐƠN LÀNG',
@@ -9069,7 +9100,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v28', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v29', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
