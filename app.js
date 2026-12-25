@@ -668,6 +668,14 @@ function notEnough(price) {
   SND.play('denied');
   toast('Còn thiếu ' + fmt(price - S.coins) + ' xu — bán cá trong giỏ hoặc làm nhiệm vụ nhé');
 }
+/* Thả cá hợp đơn vào bể khi chưa giao đơn nào: đơn chỉ lấy cá trong
+   giỏ nên nhắc ngay lúc thả (không chặn thả). Gọi SAU toast thả thành
+   công để lời nhắc là toast mới nhất. */
+function warnTankOrderFish(fish) {
+  if (!fish || (S.stats.ordersDone || 0) > 0) return;
+  if (V8().orders.some(function (o) { return L.matchesOrder(o, fish); }))
+    toast('Cá này hợp đơn làng — đơn chỉ lấy cá trong giỏ nhé');
+}
 function claimableCount() {
   var b = v8Badges();
   return questBadgeCount() - b.orders + b.sets + b.exhibition;
@@ -677,9 +685,49 @@ function expToLevel(target) {
   for (var lv = S.level; lv < target; lv++) n += L.expNeed(lv);
   return Math.max(0, n);
 }
+/* Đơn đầu kẹt im lặng (đo ca sáng ngày 10): người mới xem bảng đơn
+   xong sang nơi câu cao hơn, cá không còn khớp đơn Ao, guide đã tắt,
+   badge chỉ nhắc khi đơn đủ — 20,7% không giao được đơn đầu trong
+   60 phút. Chưa giao đơn nào + đã bán lần đầu (qua bước guide bán)
+   thì nextGoal nhắc đơn chưa đủ gần xong nhất kèm nơi + tiến độ giỏ.
+   Đã giao đơn rồi thì không nhắc kiểu này nữa. */
+function firstOrderGoal() {
+  var st = S.stats;
+  if ((st.ordersDone || 0) > 0 || !st.sold) return null;
+  var best = null;
+  V8().orders.forEach(function (o, i) {
+    if (!L.locUnlocked(S, o.loc)) return;
+    var pr = L.orderProgress(S, o);
+    if (pr.ready) return;
+    var ratio = pr.need ? pr.have / pr.need : 0;
+    if (!best || ratio > best.ratio ||
+        (ratio === best.ratio && pr.have > best.pr.have))
+      best = { o:o, pr:pr, ratio:ratio, i:i };
+  });
+  if (!best) return null;
+  var place = L.LOCATIONS[best.o.loc].name;
+  return { icon:'v8/icons/order-scroll',
+    text:'Đơn đầu chưa đủ: ' + L.orderText(best.o) +
+      ' · giỏ có ' + best.pr.have + '/' + best.pr.need,
+    short:'Đơn đầu ' + best.pr.have + '/' + best.pr.need + ' · câu ở ' + place,
+    screen:'quests', questTab:'don', orderIndex:best.i };
+}
+/* Chạm biển mục tiêu (dải máy dài màn câu + hàng Hồ sơ) mở đúng chỗ
+   mục tiêu nói tới; hiện chỉ nối màn Nhiệm Vụ, các mục tiêu khác
+   giữ nguyên chỉ-hiện-chữ như trước. */
+function openGoalDestination(goal) {
+  if (!goal || goal.screen !== 'quests') return;
+  SND.play('paper');
+  routeQuestTab(goal.questTab || 'ngay');
+  goScreen('quests');
+  if (goal.modal === 'guests') {
+    var r = questRewards();
+    openGuests(null, r.guestCount ? guestRewardPage(r) : 0);
+  }
+}
 /* Một mục tiêu duy nhất, đúng việc đáng làm nhất lúc này. v11: chỉ còn
-   hiện trong Hồ sơ — màn câu bỏ hẳn thanh mục tiêu che cảnh (user khoanh
-   trên máy thật), badge ở thanh điều hướng dưới là đủ để biết có thưởng. */
+   hiện trong Hồ sơ + dải máy dài màn câu, badge ở thanh điều hướng
+   dưới là đủ để biết có thưởng. */
 function nextGoal() {
   var cap = L.basketCap(S.upgrades.basket);
   if (S.basket.length >= cap) {
@@ -715,6 +763,8 @@ function nextGoal() {
     short:'Nhận thưởng triển lãm', screen:'tank', tankTab:'trienlam' };
   if (badges.gift && S.stats.caught >= 3) return { icon:'v8/icons/mochi-gift',
     text:'Mochi mang quà tới rồi — chạm hộp quà cạnh mèo', short:'Mochi có quà hôm nay', screen:'fish' };
+  var firstOrder = firstOrderGoal();
+  if (firstOrder) return firstOrder;
   var clueNow = L.clueInfo(S, env());
   if (clueNow.clue && clueNow.conditionNow && S.stats.caught >= 5) return { icon:'v8/icons/clue',
     text:'Manh mối đang đúng lúc ở ' + L.LOCATIONS[clueNow.loc].name + ' — cá quý dễ ra gấp 3',
@@ -2811,6 +2861,10 @@ function drawFishControls(e) {
     c.fillStyle = 'rgba(255,243,217,.12)'; A.rr(c, UI.margin, gy, contentW(), 56, 14); c.fill();
     drawIconPath(goal.icon, 52, gy + 28, 42, { shadow:true });
     textIn(goal.short || goal.text, 84, gy + 28, UI.caption, '#fff3d9', 'left', 596, 800);
+    if (goal.screen === 'quests')
+      buttons.push({ x:UI.margin, y:gy, w:contentW(), h:56,
+        label:'Mục tiêu: ' + (goal.short || goal.text), o:{},
+        cb:function () { openGoalDestination(goal); } });
   }
   var labels = {
     idle: ['GIỮ RỒI THẢ ĐỂ QUĂNG', TEAL, 'icons/nav-fish'],
@@ -3319,7 +3373,8 @@ function drawBasket() {
       SND.play('coins'); toast('+' + fmt(p) + ' xu'); save();
     }, { color: '#e09a12', size: 24 });
     btn(392, y + 144, 144, 56, 'Vào bể', function () {
-      if (L.toTank(S, idx)) { SND.play('splash'); toast('Đã thả vào bể'); }
+      var bf = S.basket[idx];
+      if (L.toTank(S, idx)) { SND.play('splash'); toast('Đã thả vào bể'); warnTankOrderFish(bf); }
       else toast('Bể đầy rồi (' + L.tankCap(S.tank.level) + ' con) — nâng cấp bể nhé');
       save();
     }, { size: 23 });
@@ -4655,6 +4710,10 @@ function drawProfile() {
   var goal = nextGoal();
   infoRow(UI.margin, y + 272, contentW(), 104, goal.icon, goal.short || goal.text,
     null, null, { titleSize:UI.body, fill:'#e2f6ef' });
+  if (goal.screen === 'quests')
+    buttons.push({ x:UI.margin, y:y + 272, w:contentW(), h:104,
+      label:'Mục tiêu: ' + (goal.short || goal.text), o:{},
+      cb:function () { openGoalDestination(goal); } });
   var gy2 = y + 392, rod = L.rodOf(S), bait = L.baitOf(S);
   card(UI.margin, gy2, 332, 216);
   A.texture(c, 'wood-light', 36, gy2 + 16, 116, 116, 16, 'rgba(255,246,225,.42)');
@@ -5049,8 +5108,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v29 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v29', 1]].forEach(function (it, i) {
+  txt('Bản v30 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v30', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5099,7 +5158,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['v8/icons/order-crate', 'Hướng dẫn đơn làng rõ hơn', 'Khung vàng chỉ đúng nút Giao đơn, chạm Nhiệm Vụ vào thẳng Đơn làng.'],
+      ['v8/icons/order-crate', 'Nhắc đơn đầu chưa đủ', 'Mục tiêu chỉ rõ đơn đầu thiếu mấy con, câu ở đâu; chạm mở thẳng Đơn làng.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5121,7 +5180,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v29';
+var APP_VERSION = 'v30';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5566,7 +5625,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v29', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v30', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -6454,12 +6513,13 @@ function tankPlanAction(a) {
   }
   if (a.kind === 'toTank' || a.kind === 'toTankPair') {
     /* Tìm lại đúng con đã hiện trong kế hoạch, không tin chỉ số cũ. */
-    var moved = 0;
+    var moved = 0, movedFish = [];
     (a.fishes || [a.fish]).forEach(function (f) {
       var j = S.basket.indexOf(f);
-      if (j >= 0 && L.toTank(S, j)) moved++;
+      if (j >= 0 && L.toTank(S, j)) { moved++; movedFish.push(f); }
     });
-    if (moved) { SND.play('splash'); toast(moved > 1 ? 'Đã thả cả cặp vào bể' : 'Đã thả vào bể'); }
+    if (moved) { SND.play('splash'); toast(moved > 1 ? 'Đã thả cả cặp vào bể' : 'Đã thả vào bể');
+      movedFish.forEach(warnTankOrderFish); }
     else { SND.play('denied'); toast('Bể đầy hoặc cá không còn trong giỏ'); }
     save(true); return;
   }
@@ -8061,7 +8121,7 @@ function drawModal() {
         modal = null; save();
       }, { color: '#e09a12', size: 24, icon:'icons/coin-pouch', iconSize:60 });
       btn(252, 924, 160, 72, 'Vào bể', function () {
-        if (idx >= 0 && L.toTank(S, idx)) { SND.play('splash'); toast('Đã thả vào bể'); modal = null; }
+        if (idx >= 0 && L.toTank(S, idx)) { SND.play('splash'); toast('Đã thả vào bể'); warnTankOrderFish(f); modal = null; }
         else toast('Bể đầy rồi — cá vẫn nằm trong giỏ nhé');
         save();
       }, { color:'#ffffff', textColor:INK, size: 23, icon:'icons/nav-tank', iconSize:62 });
@@ -9100,7 +9160,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v29', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v30', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
