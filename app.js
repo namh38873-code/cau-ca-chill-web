@@ -5115,8 +5115,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v31 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v31', 1]].forEach(function (it, i) {
+  txt('Bản v32 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v32', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5165,7 +5165,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['v8/icons/order-crate', 'Nhắc đơn đầu không bị che', 'Quà Mochi và thưởng chờ không che nhắc đơn đầu; chạm mở thẳng Đơn làng.'],
+      ['v8/icons/legendary-fish', 'Thưởng thành tựu cân lại', 'Gặp Huyền Thoại 2.000 xu, Chạm Vào Vàng 600 xu; bậc nâng cấp đầu giữ ý nghĩa.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5187,7 +5187,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v31';
+var APP_VERSION = 'v32';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5632,7 +5632,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v31', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v32', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -9167,7 +9167,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v31', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v32', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
