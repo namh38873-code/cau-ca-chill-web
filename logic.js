@@ -789,7 +789,7 @@ function createFight(s, fish, rng, opts) {
   var pattern = fightPatternOf(sp);
   return { fish: fish, monster: null, monsterId: '',
            progress: 6 + (perfect ? PERFECT_HOOK.progressBonus : 0),
-           tension: perfect ? 44 : 32, time: 0, loose: 0, over: 0,
+           tension: perfect ? 36 : 32, time: 0, loose: 0, over: 0,
            safeLo: Math.max(8, 30 - g.safe * 0.5), safeHi: Math.min(94, 72 + g.safe * 0.7),
            strength: strength, power: g.power, phase: (rng ? rng() : Math.random()) * 10,
            zone: zone.id, perfectHook: perfect,
