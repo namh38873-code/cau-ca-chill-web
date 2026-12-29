@@ -2960,6 +2960,11 @@ function startPower() {
   postFight = null;
   charMove = wasStanding ? null : { kind:'standUp', t0:T, dur:0.36, holdPose:null };
   fishing.phase = 'power'; fishing.power = 0; fishing.powerDir = 1;
+  /* Ngày 14: màn tĩnh vẽ 30fps, khung bỏ qua không cập nhật đồng hồ khung,
+     nên dt khung đầu lấy lực gồm cả thời gian TRƯỚC khi bấm (marker nhảy
+     cóc tới 0,0575). Đặt lại đồng hồ ngay lúc bấm để thanh lực chỉ tính
+     từ lúc ngón chạm. */
+  last = performance.now();
   return true;
 }
 function releaseCast() {
@@ -3161,8 +3166,10 @@ function updateFishing(dt) {
   var f = fishing;
   if (f.phase === 'power') {
     f.power += f.powerDir * dt * 1.15;
-    if (f.power >= 1) { f.power = 1; f.powerDir = -1; }
-    if (f.power <= 0) { f.power = 0; f.powerDir = 1; }
+    /* Ngày 14 ca tối: phản xạ phần vượt biên thay vì kẹp cứng — kẹp vứt
+       tới dt*1,15 mỗi lần chạm đỉnh/đáy, lượt về lệch tâm tới 0,014. */
+    if (f.power > 1) { f.power = 2 - f.power; f.powerDir = -1; }
+    if (f.power < 0) { f.power = -f.power; f.powerDir = 1; }
     var inGold = powerQuality(f.power) === 1;
     if (inGold && !f._inGold) SND.play('tick');
     f._inGold = inGold;
@@ -5115,8 +5122,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v33 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v33', 1]].forEach(function (it, i) {
+  txt('Bản v34 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v34', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5165,7 +5172,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['nav-fish', 'Móc chuẩn đáng giật nhanh', 'Giật đúng lúc cá Hiếm trở lên không còn dễ đứt hơn móc thường.'],
+      ['nav-fish', 'Thanh lực khớp ngón tay', 'Marker chạy đúng từ lúc bấm giữ, thả tay chốt đúng điểm ngón nhả.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5187,7 +5194,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v33';
+var APP_VERSION = 'v34';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5632,7 +5639,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v33', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v34', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8700,7 +8707,21 @@ function pointerEnd(ev) {
   lastTap = { x: p.x, y: p.y, t: T };
   if (b && b.o.gesture) { if (b.o.gesture.up) b.o.gesture.up(p); }
   else if (b && b.o.slider) { b.o.slider(p); if (b.o.sliderEnd) b.o.sliderEnd(); }
-  else if (fishing.phase === 'power' && pointer.held) releaseCast();
+  else if (fishing.phase === 'power' && pointer.held) {
+    /* Ngày 14: power đang giữ là của khung vẽ cuối, cũ tới ~16,7ms so với
+       ngón thả thật. Bù đúng quãng khung cuối -> pointerup (kẹp 0–50ms,
+       phản xạ ở biên 0/1 như thanh đang chạy) rồi mới chốt quăng, để điểm
+       thả khớp ngón. SHOT đóng băng phase nên bỏ qua. */
+    if (!SHOT) {
+      var extraMs = Math.max(0, Math.min(50, (ev.timeStamp || performance.now()) - last));
+      if (extraMs > 0) {
+        fishing.power += fishing.powerDir * extraMs / 1000 * 1.15;
+        if (fishing.power > 1) { fishing.power = 2 - fishing.power; fishing.powerDir = -1; }
+        else if (fishing.power < 0) { fishing.power = -fishing.power; fishing.powerDir = 1; }
+      }
+    }
+    releaseCast();
+  }
   else if (b && b.cb && !b.o.holdZone && !b.o.fishButton &&
            p.x >= b.x - 14 && p.x <= b.x + b.w + 14 && p.y >= b.y - 14 && p.y <= b.y + b.h + 14)
     b.cb();
@@ -9167,7 +9188,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v33', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v34', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
