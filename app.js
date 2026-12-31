@@ -2678,17 +2678,24 @@ function drawFightGauge(f, y) {
   /* v8 nhịp kéo/nhả có trí nhớ. Mô phỏng 600 lượt/cấu hình: chữ v7
      "cá giãy là nhả" làm kim kẹt sát mép vàng (nhả lúc giãy lực gần như
      không giảm), cá thường cần tre trung vị 28,3s, Hiếm 68,5s/thoát.
-     Nhịp này — kéo tới sát mép vàng rồi nhả HẲN về vạch trắng đầu vùng
+     Nhịp này — kéo tới vạch vàng rồi nhả HẲN về vạch trắng đầu vùng
      xanh mới kéo tiếp — cùng logic cũ còn 11,5s / 27,2s và bắt được
-     600/600. Hằng số logic vẫn nên nới thêm (báo cáo v8). */
-  if (!fishing.advice) fishing.advice = f.tension >= f.safeHi - 4 ? 'ease' : 'pull';
-  if (f.tension >= f.safeHi - 4) fishing.advice = 'ease';
+     600/600. Hằng số logic vẫn nên nới thêm (báo cáo v8).
+     Ngày 16 ủy quyền: điểm nhả cá thường kẹp trần 68. safeHi nới theo
+     cần (72→90,2) nên safeHi-4 đẩy điểm nhả sát vạch đứt 100, đệm còn
+     9,8 điểm — làm đúng chữ thì cần càng xịn càng dễ đứt Huyền Thoại
+     (Tre 86,6% → Mạch 39,9%, sim 800 lượt/tổ hợp). Trần 68 khôi phục
+     83–89% mọi cần, Hiếm/Sử Thi 100%. Vạch vàng vẽ đúng điểm nhả này.
+     Thủy quái giữ nguyên safeHi-4, đo riêng ngày 17. */
+  var releaseAt = f.monsterId ? f.safeHi - 4 : Math.min(f.safeHi - 4, 68);
+  if (!fishing.advice) fishing.advice = f.tension >= releaseAt ? 'ease' : 'pull';
+  if (f.tension >= releaseAt) fishing.advice = 'ease';
   else if (f.tension <= f.safeLo + 6) fishing.advice = 'pull';
   var ease = fishing.advice === 'ease' && state !== 'danger';
   var adviceTxt = state === 'danger' ? 'SẮP ĐỨT — nhả ngay!'
     : ease ? 'NHẢ tới vạch trắng'
     : state === 'loose' ? 'Dây lỏng — giữ kéo'
-    : f.struggling ? 'coi chừng mép vàng' : 'giữ tới mép vàng';
+    : f.struggling ? 'coi chừng vạch vàng' : 'giữ tới vạch vàng';
   var status = f.monsterId
     ? f.stageName + ' · ' + adviceTxt
     : (f.stage === 'final-burst' ? 'Giãy cuối! · ' : f.struggling ? f.stageName + ' · ' : '') + adviceTxt;
@@ -2714,6 +2721,7 @@ function drawFightGauge(f, y) {
     state: state, status: status, safeLo: f.safeLo, safeHi: f.safeHi, snapAt: 92,
     trackX: tx, trackY: ty, trackW: tw, fishX: fishX, fishR: fishR,
     shakeX: shakeX, shakeY: shakeY, buttonLabel: btnLabel, advice: fishing.advice, easeTo: f.safeLo + 6,
+    releaseAt: releaseAt,
     panel: { x:UI.margin, y:y + 8, w:contentW(), h:140 },
     button: { x:UI.margin, y:y + 156, w:contentW(), h:64 } };
 
@@ -2757,9 +2765,17 @@ function drawFightGauge(f, y) {
   c.fillStyle = '#3d2c18'; A.rr(c, mx - 4.5, gy - 8, 9, gh + 16, 4.5); c.fill(); c.restore();
   c.fillStyle = '#e8c47a'; A.rr(c, mx - 2.6, gy - 8, 5.2, gh + 16, 2.6); c.fill();
   A.drawImg(c, 'v13/floats/' + L.equippedCosmetics(S).bobber, mx, gy + gh / 2, markerR * 2, markerR * 2, { shadow: true });
+  /* vạch vàng: điểm bắt đầu nhả của lời khuyên (releaseAt, trần 68 cá
+     thường) — sáng rõ lúc đang giữ kéo tới nó, mờ khi đang nhả về */
+  var relX = scaleX + scaleW * L.clamp(releaseAt, 0, 100) / 100;
+  var tick = f.monsterId ? 7 : 14;
+  c.fillStyle = '#3a2c1e'; R(A.snap(relX) - 5, gy - tick + 4, 10, gh + tick);
+  c.fillStyle = ease ? 'rgba(242,181,46,.55)' : '#f2b52e';
+  R(A.snap(relX) - 3, gy - tick + 6, 6, gh + tick - 4);
+  R(A.snap(relX) - 10, gy - tick - 2, 20, 8);
+  c.fillStyle = '#3a2c1e'; R(A.snap(relX) - 2, gy - tick, 4, 4);
   /* vạch trắng: đích nhả dây của nhịp v8, nổi rõ đúng lúc cần nhả */
   var easeX = scaleX + scaleW * L.clamp(f.safeLo + 6, 0, 100) / 100;
-  var tick = f.monsterId ? 7 : 14;
   c.fillStyle = '#3a2c1e'; R(A.snap(easeX) - 5, gy - tick, 10, gh + tick + 4);
   c.fillStyle = ease ? '#ffffff' : 'rgba(255,255,255,.65)';
   R(A.snap(easeX) - 3, gy - tick + 2, 6, gh + tick);
@@ -5124,8 +5140,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v35 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v35', 1]].forEach(function (it, i) {
+  txt('Bản v36 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v36', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5174,7 +5190,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['nav-fish', 'Phao nhấp thật mới giật', 'Phao chỉ nhấp kèm tiếng khi cá sắp cắn, hết nhấp giả làm mất lượt.'],
+      ['nav-fish', 'Kéo tới vạch vàng', 'Thanh lực có vạch vàng điểm nhả, cần xịn không còn dễ đứt cá quý.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5196,7 +5212,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v35';
+var APP_VERSION = 'v36';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5641,7 +5657,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v35', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v36', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -8325,7 +8341,7 @@ function drawModal() {
     var pages = [
       [['nav-fish','Quăng cần', 'GIỮ nút xanh rồi THẢ ở vùng Gần, Giữa hay Xa. Vạch vàng giữa vùng là quăng đẹp; vòng bọt là ổ cá.'],
        ['bite-exclaim','Giật cần', 'Chờ phao nhấp. Khi dấu chấm than đỏ hiện lên, chạm GIẬT CẦN ngay, chậm là cá chạy mất.'],
-       ['fish','Kéo cá', 'GIỮ kéo tới sát mép vàng, NHẢ hẳn cho kim về vạch trắng rồi kéo tiếp. Căng quá là đứt dây.'],
+       ['fish','Kéo cá', 'GIỮ kéo tới vạch vàng, NHẢ hẳn cho kim về vạch trắng rồi kéo tiếp. Căng quá là đứt dây.'],
        ['nav-basket','Giỏ cá', 'Cá quý có biển GIỮ. Nút Chợ Sớm hiện loài +20% và nơi chợ đông hôm nay.'],
        ['location','7 địa điểm', 'Lên cấp mở dần từng nơi, cuối là Hang Nước Ngầm ở cấp 28 — mỗi nơi 12 loài riêng.']],
       [['nav-tank','Bể cá', 'Cho ăn, vệ sinh, trang trí, bể tự sinh xu. Kế hoạch bể chỉ việc tiếp theo, cặp cá con và điều còn thiếu.'],
@@ -8525,7 +8541,7 @@ function guideStep() {
         text:'Cá cắn rồi — chạm nút đỏ ngay!', target: big };
     if (ph === 'fight')
       return { n:3, id:'keo', icon:'icons/fish', label:'KÉO CÁ',
-        text:'GIỮ tới mép vàng, NHẢ về vạch trắng',
+        text:'GIỮ tới vạch vàng, NHẢ về vạch trắng',
         target: { x: 56, y: NAV_Y - 180, w: 608, h: 70 } };
     if (ph !== 'idle') return null;   /* phao đang bay / outro ngắn: để cảnh tự kể */
     return { n:1, id:'quang', icon:'icons/nav-fish', label:'QUĂNG CẦN',
@@ -9190,7 +9206,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v35', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v36', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
