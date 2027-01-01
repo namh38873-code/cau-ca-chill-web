@@ -2686,8 +2686,12 @@ function drawFightGauge(f, y) {
      9,8 điểm — làm đúng chữ thì cần càng xịn càng dễ đứt Huyền Thoại
      (Tre 86,6% → Mạch 39,9%, sim 800 lượt/tổ hợp). Trần 68 khôi phục
      83–89% mọi cần, Hiếm/Sử Thi 100%. Vạch vàng vẽ đúng điểm nhả này.
-     Thủy quái giữ nguyên safeHi-4, đo riêng ngày 17. */
-  var releaseAt = f.monsterId ? f.safeHi - 4 : Math.min(f.safeHi - 4, 68);
+     Ngày 17: thủy quái nhả sớm hơn, safeHi-12 thay safeHi-4. Điểm nhả
+     cũ quá sát vùng đỏ: quái giãy lực căng vọt ~60 điểm/s, phản xạ
+     0,35s đã ăn sâu vào đỏ mỗi vòng giữ/nhả nên đồ ghi "kham được"
+     vẫn đứt dây 95,5–100% (sim 200 lượt/tổ hợp). safeHi-12 cứu nhóm
+     biên lên 100%, đồ hơi đuối/yếu vẫn đứt, trận không dài hơn. */
+  var releaseAt = f.monsterId ? f.safeHi - 12 : Math.min(f.safeHi - 4, 68);
   if (!fishing.advice) fishing.advice = f.tension >= releaseAt ? 'ease' : 'pull';
   if (f.tension >= releaseAt) fishing.advice = 'ease';
   else if (f.tension <= f.safeLo + 6) fishing.advice = 'pull';
@@ -5140,8 +5144,8 @@ function drawAboutModal(m) {
   panel(36, 138, W - 72, 1004, 34);
   A.icon(c, 'heart', 100, 198, 74, { shadow:true });
   txt('Câu Cá Chill', 150, 188, UI.title, INK, 'left', 900);
-  txt('Bản v36 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
-  [['Giới thiệu', 0], ['Có gì mới ở v36', 1]].forEach(function (it, i) {
+  txt('Bản v37 · một bờ nước nhỏ để ngồi lại', 150, 232, UI.caption, MUTED, 'left', 700);
+  [['Giới thiệu', 0], ['Có gì mới ở v37', 1]].forEach(function (it, i) {
     btn(64 + i * 304, 258, 288, 62, it[0], function () {
       m.page = it[1]; SND.play('paper');
     }, { color:page === it[1] ? TEAL : '#ffffff',
@@ -5190,7 +5194,7 @@ function drawAboutModal(m) {
     var rows = [
       ['nav-fish', 'Full pixel rõ hình', 'Pixel cứng toàn game, icon và nền dễ nhận diện.'],
       ['arrow-up', 'Cập nhật trong game', 'APK tự báo bản mới và tải ngay trong game.'],
-      ['nav-fish', 'Kéo tới vạch vàng', 'Thanh lực có vạch vàng điểm nhả, cần xịn không còn dễ đứt cá quý.'],
+      ['nav-fish', 'Nhả sớm khi kéo thủy quái', 'Vạch vàng lùi vào vùng xanh, đồ kham được không còn đứt dây oan.'],
       ['nav-collection', 'Sổ cá dài thêm', '84 loài, 20 bộ sưu tầm.']
     ];
     rows.forEach(function (it, i) {
@@ -5212,7 +5216,7 @@ function drawAboutModal(m) {
    Web vẫn dùng update.js/PWA. APK: native kiểm tra manifest HTTPS,
    JS chỉ hiện popup pixel và ra lệnh qua CCAndroidUpdate. Offline/lỗi
    tự động thì im lặng chơi tiếp; bấm kiểm tra tay mới báo lỗi. */
-var APP_VERSION = 'v36';
+var APP_VERSION = 'v37';
 var appUpdate = { status:'idle', info:null, progress:0, downloaded:0, total:0,
   error:'', manual:false, dismissedVersion:0, checkedAt:0, currentName:'', currentCode:0 };
 function updateBridge() { return window.CCAndroidUpdate || null; }
@@ -5657,7 +5661,7 @@ function drawMoreSettings() {
     SND.play('paper'); modal = { type:'calendar' };
   }, { color:'#ffffff', textColor:TEAL_D, size:22, icon:'icons/calendar', iconSize:52 });
 
-  btn(20, ny + 84, 332, 68, 'Giới thiệu v36', function () {
+  btn(20, ny + 84, 332, 68, 'Giới thiệu v37', function () {
     SND.play('paper'); modal = { type:'about', page:0 };
   }, { color:'#ffffff', textColor:TEAL_D, size:24, icon:'icons/heart', iconSize:56 });
   btn(368, ny + 84, 332, 68, 'Chơi lại từ đầu', function () { modal = { type:'reset' }; },
@@ -9206,7 +9210,7 @@ window.__game = {
   fishing: function () { return fishing; },
   save: function () { save(true); },
   saveHealth: { backupKey: BACKUP_SAVE_KEY, validSaveText: validSaveText,
-    notice: function () { return saveNotice; } }, version: 'v36', assetsReady: function () { return A.assetsReady(); },
+    notice: function () { return saveNotice; } }, version: 'v37', assetsReady: function () { return A.assetsReady(); },
   v3Ready: function () { return A.v3Ready(); }, v3Failed: function () { return A.v3Failed(); },
   v3Requested: function () { return A.v3Requested(); },
   v4Ready: function () { return A.v4Ready(); }, v4Failed: function () { return A.v4Failed(); },
